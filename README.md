@@ -39,13 +39,13 @@ On the release page, tap the `.apk` file under **Assets**, open it on your phone
 - 12/24-hour format, optional seconds, date and time zone name.
 - Date in the Gregorian, Islamic (Hijri), Chinese lunisolar, Hebrew or Solar Hijri (Persian) calendar, with an optional second calendar, the calendar's own language, the year, and a Hijri adjustment of ±2 days.
 - Any time zone, independent of the phone's system zone.
-- Digit and background colors: presets, a custom color picker, and a swap button.
+- Digit and background colors: presets, a custom color picker, a swap button, and an adjustable brightness for the date line.
 - Keep screen on, custom brightness (dim for night), burn-in protection (slow drift).
 - Optional: keep the screen on only while charging (with an optional black, dimmed screen when unplugged), a battery level indicator, and use as Android screen saver (shows the clock while charging or docked).
 - Optional "show over lock screen".
 - Orientation: auto / portrait / landscape.
 
-Tap the clock to show the settings button. Settings → About shows the version, build time and a link to this repository.
+Tap the clock to show the settings button. Style, effect and colors are under Settings → Appearance. Settings → About shows the version, build time and a link to this repository.
 
 ## Build
 ```
