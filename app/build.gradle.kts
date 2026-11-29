@@ -15,8 +15,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Bump both for every release: versionCode must always increase.
-        versionCode = 6
-        versionName = "1.5.0"
+        versionCode = 7
+        versionName = "1.6.0"
 
         buildConfigField("long", "BUILD_TIME", "${System.currentTimeMillis()}L")
         buildConfigField("String", "GITHUB_URL", "\"https://github.com/mohtashami740/DigitalClock\"")

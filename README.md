@@ -37,6 +37,7 @@ On the release page, tap the `.apk` file under **Assets**, open it on your phone
 - Visual effects: halo, diffusion, foggy glass, dirty glass, cracked glass, tinted glass and reflective glass, with an adjustable amount and a live preview in Settings.
 - Portrait shows hours over minutes; landscape shows `HH:mm` on one line.
 - 12/24-hour format, optional seconds, date and time zone name.
+- Date in the Gregorian, Islamic (Hijri), Chinese lunisolar, Hebrew or Solar Hijri (Persian) calendar, with an optional second calendar, the calendar's own language, the year, and a Hijri adjustment of ±2 days.
 - Any time zone, independent of the phone's system zone.
 - Digit and background colors: presets, a custom color picker, and a swap button.
 - Keep screen on, custom brightness (dim for night), burn-in protection (slow drift).
