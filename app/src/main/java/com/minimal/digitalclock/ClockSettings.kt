@@ -52,6 +52,8 @@ class ClockSettings(context: Context) {
 
     var foreground by pref("fg", 0xFFFFFFFF.toInt())
     var background by pref("bg", 0xFF000000.toInt())
+    /** Opacity of the date, time zone and battery line, relative to the time (0.3 … 1). */
+    var infoBrightness by pref("infoBrightness", 0.6f)
 
     var orientationOrdinal by pref("orientation", ClockOrientation.AUTO.ordinal)
     var keepScreenOn by pref("keepScreenOn", true)

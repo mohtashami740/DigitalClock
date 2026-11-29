@@ -57,18 +57,19 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import java.time.Instant
 import kotlin.math.roundToInt
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-private val ForegroundPresets = listOf(
+internal val ForegroundPresets = listOf(
     0xFFFFFFFF, 0xFFE0E0E0, 0xFF9E9E9E, 0xFFFFB74D, 0xFFFF8A65, 0xFFE57373,
     0xFFF48FB1, 0xFFBA68C8, 0xFF7986CB, 0xFF64B5F6, 0xFF4DD0E1, 0xFF81C784, 0xFFDCE775,
 ).map { it.toInt() }
 
-private val BackgroundPresets = listOf(
+internal val BackgroundPresets = listOf(
     0xFF000000, 0xFF101010, 0xFF1C1C1E, 0xFF0D1B2A, 0xFF1B2631, 0xFF14201A,
     0xFF2A1515, 0xFF2B2118, 0xFFF5F5F0, 0xFFFFFFFF,
 ).map { it.toInt() }
@@ -79,6 +80,7 @@ fun SettingsScreen(settings: ClockSettings, onClose: () -> Unit) {
     var customColorFor by rememberSaveable { mutableStateOf<String?>(null) } // "fg" | "bg"
     var showingAbout by rememberSaveable { mutableStateOf(false) }
     var showingCalendar by rememberSaveable { mutableStateOf(false) }
+    var showingAppearance by rememberSaveable { mutableStateOf(false) }
 
     MaterialTheme(colorScheme = darkColorScheme()) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF0E0E0E), contentColor = Color(0xFFE6E1E5)) {
@@ -90,6 +92,9 @@ fun SettingsScreen(settings: ClockSettings, onClose: () -> Unit) {
                     onPick = { settings.zoneIdString = it; pickingZone = false },
                     onBack = { pickingZone = false },
                 )
+            } else if (showingAppearance) {
+                BackHandler { showingAppearance = false }
+                AppearanceScreen(settings, onBack = { showingAppearance = false }, onCustomColor = { customColorFor = it })
             } else if (showingCalendar) {
                 BackHandler { showingCalendar = false }
                 CalendarScreen(settings, onBack = { showingCalendar = false })
@@ -99,7 +104,7 @@ fun SettingsScreen(settings: ClockSettings, onClose: () -> Unit) {
             } else {
                 SettingsList(settings, onClose, onPickZone = { pickingZone = true },
                     onCustomColor = { customColorFor = it }, onAbout = { showingAbout = true },
-                    onCalendar = { showingCalendar = true })
+                    onCalendar = { showingCalendar = true }, onAppearance = { showingAppearance = true })
             }
             customColorFor?.let { which ->
                 ColorDialog(
@@ -124,6 +129,7 @@ private fun SettingsList(
     onCustomColor: (String) -> Unit,
     onAbout: () -> Unit,
     onCalendar: () -> Unit,
+    onAppearance: () -> Unit,
 ) {
     // Title and preview stay pinned while the settings scroll, so changes are always visible.
     Column(Modifier.fillMaxSize()) {
@@ -132,72 +138,15 @@ private fun SettingsList(
     HorizontalDivider(Modifier.padding(top = 8.dp), color = Color.White.copy(alpha = 0.08f))
     LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp)) {
 
-        item { Section("Style") }
         item {
-            Text("Digits", style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 4.dp))
-        }
-        items(ClockStyle.entries.size) { i ->
-            val st = ClockStyle.entries[i]
-            Row(
-                Modifier.fillMaxWidth().clickable { settings.clockStyle = st }
-                    .padding(horizontal = 12.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = settings.clockStyle == st, onClick = { settings.clockStyle = st })
+            val summary = listOf(
+                settings.clockStyle.label,
+                settings.visualEffect.takeIf { it != VisualEffect.NONE }?.label ?: "No effect",
+            ).joinToString(" · ")
+            Row(Modifier.fillMaxWidth().clickable(onClick = onAppearance).padding(horizontal = 24.dp, vertical = 14.dp)) {
                 Column {
-                    Text(st.label, style = MaterialTheme.typography.bodyLarge)
-                    Text(st.description, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                }
-            }
-        }
-        if (settings.clockStyle.isSegment) item {
-            SwitchRow("Show unlit segments", settings.showUnlitSegments,
-                "Faint outline of the unused segments, like a real LED display") { settings.showUnlitSegments = it }
-        }
-        item {
-            Text("Effect", style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp))
-        }
-        items(VisualEffect.entries.size) { i ->
-            val e = VisualEffect.entries[i]
-            Row(
-                Modifier.fillMaxWidth().clickable { settings.visualEffect = e }
-                    .padding(horizontal = 12.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = settings.visualEffect == e, onClick = { settings.visualEffect = e })
-                Column {
-                    Text(e.label, style = MaterialTheme.typography.bodyLarge)
-                    Text(e.description, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                }
-            }
-        }
-        if (settings.visualEffect == VisualEffect.TINTED) item {
-            Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
-                Text("Tint", style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlassTint.entries.forEach { t ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Swatch(Color(t.argb), settings.glassTint == t) { settings.glassTint = t }
-                            Text(t.label, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
-                        }
-                    }
-                }
-            }
-        }
-        if (settings.visualEffect != VisualEffect.NONE) item {
-            Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Amount", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Text("${(settings.effectAmount * 100).roundToInt()}%",
-                        style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
-                }
-                Slider(value = settings.effectAmount, onValueChange = { settings.effectAmount = it })
-                Row {
-                    Text("Subtle", style = MaterialTheme.typography.labelSmall, color = Color.Gray, modifier = Modifier.weight(1f))
-                    Text("Strong", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                    Text("Appearance", style = MaterialTheme.typography.bodyLarge)
+                    Text("Style, effect and colors: $summary", style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
                 }
             }
         }
@@ -229,18 +178,6 @@ private fun SettingsList(
                     Text(label, style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
                 }
             }
-        }
-
-        item { Section("Colors") }
-        item { ColorRow("Digits", ForegroundPresets, settings.foreground, { settings.foreground = it }) { onCustomColor("fg") } }
-        item { ColorRow("Background", BackgroundPresets, settings.background, { settings.background = it }) { onCustomColor("bg") } }
-        item {
-            TextButton(
-                onClick = {
-                    val f = settings.foreground; settings.foreground = settings.background; settings.background = f
-                },
-                modifier = Modifier.padding(horizontal = 12.dp),
-            ) { Text("Swap colors") }
         }
 
         item { Section("Display") }
@@ -351,9 +288,9 @@ internal fun TopBar(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Preview(settings: ClockSettings) {
+internal fun Preview(settings: ClockSettings) {
     Box(
-        Modifier.padding(horizontal = 24.dp, vertical = 8.dp).fillMaxWidth().height(96.dp)
+        Modifier.padding(horizontal = 24.dp, vertical = 8.dp).fillMaxWidth().height(112.dp)
             .clip(RoundedCornerShape(16.dp)).background(Color(settings.background))
             .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center,
@@ -363,13 +300,20 @@ private fun Preview(settings: ClockSettings) {
         val fg = Color(settings.foreground)
         val px = with(androidx.compose.ui.platform.LocalDensity.current) { 56.sp.toPx() }
         val style = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 56.sp, fontWeight = FontWeight.Thin)
-        EffectLayers(settings.visualEffect, settings.effectAmount) { glow, a ->
-            if (settings.clockStyle.isSegment) SegmentText(
-                text, px, fg.copy(alpha = fg.alpha * a),
-                unlitAlpha = if (glow == null && settings.showUnlitSegments) 0.08f else 0f,
-                blurPx = glow?.let { it.relRadius * px } ?: 0f,
-                look = settings.clockStyle.segmentLook ?: SegmentLook.THIN,
-            ) else Text(text, style = style.forLayer(glow, a, px))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            EffectLayers(settings.visualEffect, settings.effectAmount) { glow, a ->
+                if (settings.clockStyle.isSegment) SegmentText(
+                    text, px, fg.copy(alpha = fg.alpha * a),
+                    unlitAlpha = if (glow == null && settings.showUnlitSegments) 0.08f else 0f,
+                    blurPx = glow?.let { it.relRadius * px } ?: 0f,
+                    look = settings.clockStyle.segmentLook ?: SegmentLook.THIN,
+                ) else Text(text, style = style.forLayer(glow, a, px))
+            }
+            // The date at the chosen info brightness.
+            if (settings.showDate) Text(
+                clockDateParts(now, settings).first(), color = fg.copy(alpha = settings.infoBrightness),
+                fontSize = 13.sp, letterSpacing = 0.08.em,
+            )
         }
         GlassOverlay(
             settings.visualEffect, Modifier.matchParentSize(),
@@ -380,7 +324,7 @@ private fun Preview(settings: ClockSettings) {
 }
 
 @Composable
-private fun Section(title: String) {
+internal fun Section(title: String) {
     Column {
         Spacer(Modifier.height(16.dp))
         HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
@@ -394,7 +338,7 @@ private fun Section(title: String) {
 }
 
 @Composable
-private fun SwitchRow(title: String, checked: Boolean, subtitle: String? = null, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, checked: Boolean, subtitle: String? = null, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 24.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -408,7 +352,7 @@ private fun SwitchRow(title: String, checked: Boolean, subtitle: String? = null,
 }
 
 @Composable
-private fun ColorRow(title: String, presets: List<Int>, selected: Int, onPick: (Int) -> Unit, onCustom: () -> Unit) {
+internal fun ColorRow(title: String, presets: List<Int>, selected: Int, onPick: (Int) -> Unit, onCustom: () -> Unit) {
     Column(Modifier.padding(vertical = 8.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 24.dp))
         Spacer(Modifier.height(8.dp))
@@ -435,7 +379,7 @@ private fun ColorRow(title: String, presets: List<Int>, selected: Int, onPick: (
 }
 
 @Composable
-private fun Swatch(color: Color, selected: Boolean, onClick: () -> Unit) {
+internal fun Swatch(color: Color, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(40.dp).clip(CircleShape).background(color)
             .border(if (selected) 2.dp else 1.dp,

@@ -241,7 +241,7 @@ fun ClockScreen(
                         append(" ${batteryInfo.level}%")
                     }
                 }
-                val footerStyle = digitStyle(dateSize, fg.copy(alpha = 0.6f), FontWeight.Light)
+                val footerStyle = digitStyle(dateSize, fg.copy(alpha = fg.alpha * settings.infoBrightness.coerceIn(0.3f, 1f)), FontWeight.Light)
                     .copy(letterSpacing = 0.08.em, lineHeight = FOOTER_LINE_HEIGHT.em)
                 // For measuring, two block characters stand in for the battery icon.
                 val footerW = measurer.measure(footer.text.replace("[battery]", "\u2588\u2588"), footerStyle).size.width

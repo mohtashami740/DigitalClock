@@ -31,9 +31,19 @@ class ScreenshotTest {
             visualEffect = VisualEffect.NONE; effectAmount = 0.5f; glassTint = GlassTint.BRONZE
             showBattery = false; keepOnOnlyWhileCharging = false; blackOnBattery = false
             calendar = CalendarSystem.GREGORIAN; secondCalendar = null; calendarNativeLanguage = false
-            calendarShowYear = false; hijriAdjustDays = 0
+            calendarShowYear = false; hijriAdjustDays = 0; infoBrightness = 0.6f
             block()
         }
+
+    /** Shows the Appearance screen the way Settings does (dark theme). */
+    private fun appearance(s: ClockSettings) = rule.setContent {
+        androidx.compose.material3.MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme()) {
+            androidx.compose.material3.Surface(
+                color = androidx.compose.ui.graphics.Color(0xFF0E0E0E),
+                contentColor = androidx.compose.ui.graphics.Color(0xFFE6E1E5),
+            ) { AppearanceScreen(s, onBack = {}, onCustomColor = {}) }
+        }
+    }
 
     private fun shot(name: String) {
         rule.mainClock.advanceTimeBy(500)
@@ -184,7 +194,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")
     fun effectSettings() {
         val s = settings { visualEffect = VisualEffect.HALO; clockStyle = ClockStyle.SEGMENT }
-        rule.setContent { SettingsScreen(s) {} }; shot("effect_settings")
+        appearance(s); shot("effect_settings")
     }
 
     @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
@@ -298,7 +308,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")
     fun effectSettingsSlider() {
         val s = settings { visualEffect = VisualEffect.TINTED; glassTint = GlassTint.BLUE; effectAmount = 0.7f }
-        rule.setContent { SettingsScreen(s) {} }
+        appearance(s)
         rule.mainClock.autoAdvance = true // settings have no endless animation, so scrolling can settle
         rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[0] // the settings list
             .performScrollToNode(androidx.compose.ui.test.hasText("Strong"))
@@ -434,7 +444,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")
     fun settingsDigitStyles() {
         val s = settings { clockStyle = ClockStyle.SEGMENT_LED; foreground = 0xFF46CDFF.toInt() }
-        rule.setContent { SettingsScreen(s) {} }
+        appearance(s)
         rule.mainClock.autoAdvance = true
         rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[0]
             .performScrollToNode(androidx.compose.ui.test.hasText("Show unlit segments"))
@@ -484,6 +494,34 @@ class ScreenshotTest {
         rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[0]
             .performScrollToNode(androidx.compose.ui.test.hasText("Show year"))
         shot("calendar_screen_bottom")
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    fun appearanceColors() {
+        val s = settings { clockStyle = ClockStyle.SEGMENT_LED; foreground = 0xFF46CDFF.toInt(); infoBrightness = 0.85f }
+        appearance(s)
+        rule.mainClock.autoAdvance = true
+        rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[0]
+            .performScrollToNode(androidx.compose.ui.test.hasText("Info brightness"))
+        shot("appearance_colors")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun infoBrightness30() {
+        val s = settings { showBattery = true; infoBrightness = 0.3f }
+        rule.setContent { ClockScreen(s, {}, battery = BatteryState(76, false)) }; shot("info_30")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun infoBrightness60() {
+        val s = settings { showBattery = true }
+        rule.setContent { ClockScreen(s, {}, battery = BatteryState(76, false)) }; shot("info_60")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun infoBrightness100() {
+        val s = settings { showBattery = true; infoBrightness = 1f }
+        rule.setContent { ClockScreen(s, {}, battery = BatteryState(76, false)) }; shot("info_100")
     }
 
     @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")
