@@ -78,6 +78,7 @@ fun SettingsScreen(settings: ClockSettings, onClose: () -> Unit) {
     var pickingZone by rememberSaveable { mutableStateOf(false) }
     var customColorFor by rememberSaveable { mutableStateOf<String?>(null) } // "fg" | "bg"
     var showingAbout by rememberSaveable { mutableStateOf(false) }
+    var showingCalendar by rememberSaveable { mutableStateOf(false) }
 
     MaterialTheme(colorScheme = darkColorScheme()) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF0E0E0E), contentColor = Color(0xFFE6E1E5)) {
@@ -89,12 +90,16 @@ fun SettingsScreen(settings: ClockSettings, onClose: () -> Unit) {
                     onPick = { settings.zoneIdString = it; pickingZone = false },
                     onBack = { pickingZone = false },
                 )
+            } else if (showingCalendar) {
+                BackHandler { showingCalendar = false }
+                CalendarScreen(settings, onBack = { showingCalendar = false })
             } else if (showingAbout) {
                 BackHandler { showingAbout = false }
                 AboutScreen(onBack = { showingAbout = false })
             } else {
                 SettingsList(settings, onClose, onPickZone = { pickingZone = true },
-                    onCustomColor = { customColorFor = it }, onAbout = { showingAbout = true })
+                    onCustomColor = { customColorFor = it }, onAbout = { showingAbout = true },
+                    onCalendar = { showingCalendar = true })
             }
             customColorFor?.let { which ->
                 ColorDialog(
@@ -118,6 +123,7 @@ private fun SettingsList(
     onPickZone: () -> Unit,
     onCustomColor: (String) -> Unit,
     onAbout: () -> Unit,
+    onCalendar: () -> Unit,
 ) {
     // Title and preview stay pinned while the settings scroll, so changes are always visible.
     Column(Modifier.fillMaxSize()) {
@@ -200,6 +206,15 @@ private fun SettingsList(
         item { SwitchRow("24-hour format", settings.use24Hour) { settings.use24Hour = it } }
         item { SwitchRow("Show seconds", settings.showSeconds) { settings.showSeconds = it } }
         item { SwitchRow("Show date", settings.showDate) { settings.showDate = it } }
+        item {
+            val summary = settings.calendar.label + (settings.secondCalendar?.let { " + ${it.label}" } ?: "")
+            Row(Modifier.fillMaxWidth().clickable(onClick = onCalendar).padding(horizontal = 24.dp, vertical = 14.dp)) {
+                Column {
+                    Text("Calendar", style = MaterialTheme.typography.bodyLarge)
+                    Text(summary, style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
+                }
+            }
+        }
         item { SwitchRow("Show time zone name", settings.showZoneName) { settings.showZoneName = it } }
         item {
             SwitchRow("Show battery level", settings.showBattery,

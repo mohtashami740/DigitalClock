@@ -30,6 +30,8 @@ class ScreenshotTest {
             burnInProtection = false; clockStyle = ClockStyle.MODERN; showUnlitSegments = true
             visualEffect = VisualEffect.NONE; effectAmount = 0.5f; glassTint = GlassTint.BRONZE
             showBattery = false; keepOnOnlyWhileCharging = false; blackOnBattery = false
+            calendar = CalendarSystem.GREGORIAN; secondCalendar = null; calendarNativeLanguage = false
+            calendarShowYear = false; hijriAdjustDays = 0
             block()
         }
 
@@ -437,6 +439,51 @@ class ScreenshotTest {
         rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[0]
             .performScrollToNode(androidx.compose.ui.test.hasText("Show unlit segments"))
         shot("settings_digit_styles")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun calendarPersianGregorian() {
+        val s = settings {
+            zoneIdString = "Asia/Tehran"; calendar = CalendarSystem.PERSIAN; secondCalendar = CalendarSystem.GREGORIAN
+            calendarNativeLanguage = true; calendarShowYear = true; clockStyle = ClockStyle.SEGMENT_THICK
+        }
+        rule.setContent { ClockScreen(s, {}) }; shot("calendar_persian_gregorian")
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    fun calendarHijriPortrait() {
+        val s = settings {
+            zoneIdString = "Asia/Riyadh"; calendar = CalendarSystem.HIJRI; secondCalendar = CalendarSystem.GREGORIAN
+            calendarNativeLanguage = true; foreground = 0xFF81C784.toInt()
+        }
+        rule.setContent { ClockScreen(s, {}) }; shot("calendar_hijri_portrait")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun calendarChineseEnglish() {
+        val s = settings { zoneIdString = "Asia/Shanghai"; calendar = CalendarSystem.CHINESE; calendarShowYear = true; foreground = 0xFFFFB74D.toInt() }
+        rule.setContent { ClockScreen(s, {}) }; shot("calendar_chinese")
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    fun calendarScreen() {
+        val s = settings {
+            calendar = CalendarSystem.HIJRI; secondCalendar = CalendarSystem.GREGORIAN; hijriAdjustDays = 1
+            calendarNativeLanguage = true; calendarShowYear = true
+        }
+        rule.setContent {
+            androidx.compose.material3.MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme()) {
+                androidx.compose.material3.Surface(
+                    color = androidx.compose.ui.graphics.Color(0xFF0E0E0E),
+                    contentColor = androidx.compose.ui.graphics.Color(0xFFE6E1E5),
+                ) { CalendarScreen(s) {} }
+            }
+        }
+        shot("calendar_screen_top")
+        rule.mainClock.autoAdvance = true
+        rule.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[0]
+            .performScrollToNode(androidx.compose.ui.test.hasText("Show year"))
+        shot("calendar_screen_bottom")
     }
 
     @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")

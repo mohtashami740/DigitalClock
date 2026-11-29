@@ -61,6 +61,24 @@ class ClockSettings(context: Context) {
     var blackOnBattery by pref("blackOnBattery", false)
     var showBattery by pref("showBattery", false)
 
+    // ---- Calendar for the date line ----
+    var calendarOrdinal by pref("calendar", CalendarSystem.GREGORIAN.ordinal)
+    var calendar: CalendarSystem
+        get() = CalendarSystem.entries[calendarOrdinal.coerceIn(0, CalendarSystem.entries.size - 1)]
+        set(value) { calendarOrdinal = value.ordinal }
+
+    /** -1 = no second calendar. */
+    var secondCalendarOrdinal by pref("secondCalendar", -1)
+    var secondCalendar: CalendarSystem?
+        get() = CalendarSystem.entries.getOrNull(secondCalendarOrdinal)?.takeIf { it != calendar }
+        set(value) { secondCalendarOrdinal = value?.ordinal ?: -1 }
+
+    /** Show dates in each calendar's own language instead of the phone's language. */
+    var calendarNativeLanguage by pref("calendarNativeLanguage", false)
+    var calendarShowYear by pref("calendarShowYear", false)
+    /** Shifts Hijri dates by −2 … +2 days to match local moon sighting. */
+    var hijriAdjustDays by pref("hijriAdjustDays", 0)
+
     /** Negative = use system brightness; otherwise 0.01..1. */
     var brightness by pref("brightness", -1f)
     var burnInProtection by pref("burnIn", true)

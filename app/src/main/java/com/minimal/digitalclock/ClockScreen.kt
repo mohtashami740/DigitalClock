@@ -120,7 +120,8 @@ fun ClockScreen(
         val showFooter = settings.showDate || settings.showZoneName || batteryInfo != null
         // Portrait puts each footer item on its own line.
         val footerLines = if (!portrait) 1 else
-            listOf(settings.showDate, settings.showZoneName, batteryInfo != null).count { it }
+            listOf(settings.showDate, settings.showDate && settings.secondCalendar != null,
+                settings.showZoneName, batteryInfo != null).count { it }
         val segments = settings.clockStyle.isSegment
         val look = settings.clockStyle.segmentLook ?: SegmentLook.THIN
         val unlitAlpha = if (settings.showUnlitSegments) 0.08f else 0f
@@ -227,11 +228,7 @@ fun ClockScreen(
             }
             if (showFooter) {
                 val parts = buildList {
-                    if (settings.showDate) {
-                        val pattern = android.text.format.DateFormat
-                            .getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM")
-                        add(now.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault())))
-                    }
+                    if (settings.showDate) addAll(clockDateParts(now, settings))
                     if (settings.showZoneName) add(zoneLabel(zone.id))
                 }
                 // Portrait: one item per line. Either way, shrink the text if it would be wider than the screen.
