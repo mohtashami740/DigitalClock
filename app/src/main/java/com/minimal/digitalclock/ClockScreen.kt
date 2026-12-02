@@ -40,7 +40,10 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -80,6 +83,10 @@ fun ClockScreen(
     /** Null hides the settings button (used by the screen saver). */
     onOpenSettings: (() -> Unit)?,
     battery: BatteryState? = rememberBatteryState(),
+    /** For tests: a fixed lock state instead of the phone's. */
+    lockedOverride: Boolean? = null,
+    /** For tests: a fixed colon state instead of the blinking one. */
+    colonOverride: Boolean? = null,
 ) {
     val fg = Color(settings.foreground)
     val bg = Color(settings.background)
@@ -87,10 +94,14 @@ fun ClockScreen(
 
     // Tick exactly on each second boundary.
     var now by remember(zone) { mutableStateOf(ZonedDateTime.now(zone)) }
-    LaunchedEffect(zone) {
+    // With a blinking colon the clock also wakes up at every half second.
+    var colonVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(zone, settings.blinkColon) {
         while (true) {
             now = ZonedDateTime.now(zone)
-            delay(1000L - System.currentTimeMillis() % 1000L)
+            val ms = System.currentTimeMillis()
+            colonVisible = isColonVisible(ms, settings.blinkColon)
+            delay(if (settings.blinkColon) 500L - ms % 500L else 1000L - ms % 1000L)
         }
     }
 
@@ -117,11 +128,13 @@ fun ClockScreen(
 
         val showSide = !settings.use24Hour || settings.showSeconds
         val batteryInfo = if (settings.showBattery) battery else null
-        val showFooter = settings.showDate || settings.showZoneName || batteryInfo != null
+        val locked: Boolean? = if (settings.showLockState) lockedOverride ?: rememberLockState() else null
+        val showStatus = batteryInfo != null || locked != null
+        val showFooter = settings.showDate || settings.showZoneName || showStatus
         // Portrait puts each footer item on its own line.
         val footerLines = if (!portrait) 1 else
             listOf(settings.showDate, settings.showDate && settings.secondCalendar != null,
-                settings.showZoneName, batteryInfo != null).count { it }
+                settings.showZoneName, showStatus).count { it }
         val segments = settings.clockStyle.isSegment
         val look = settings.clockStyle.segmentLook ?: SegmentLook.THIN
         val unlitAlpha = if (settings.showUnlitSegments) 0.08f else 0f
@@ -185,14 +198,24 @@ fun ClockScreen(
             fun blurRef(fontPx: Float) = maxOf(fontPx, blurRefFloor)
 
             @Composable
-            fun Digits(text: String, fontPx: Float, style: TextStyle, modifier: Modifier = Modifier) =
+            fun Digits(text: String, fontPx: Float, style: TextStyle, modifier: Modifier = Modifier, colon: Boolean = true) =
                 EffectLayers(effect, settings.effectAmount, modifier) { glow, a ->
                     if (segments) SegmentText(
                         text, fontPx, style.color.copy(alpha = style.color.alpha * a),
                         unlitAlpha = if (glow == null) unlitAlpha else 0f,
                         blurPx = glow?.let { it.relRadius * blurRef(fontPx) } ?: 0f,
                         look = look,
-                    ) else Text(text, style.forLayer(glow, a, blurRef(fontPx)))
+                        colonVisible = colon,
+                    ) else androidx.compose.material3.Text(
+                        // A hidden colon is drawn transparent so the digits don't move.
+                        buildAnnotatedString {
+                            text.forEach { ch ->
+                                if (ch == ':' && !colon) withStyle(SpanStyle(color = Color.Transparent, shadow = Shadow(Color.Transparent))) { append(ch) }
+                                else append(ch)
+                            }
+                        },
+                        style = style.forLayer(glow, a, blurRef(fontPx)), maxLines = 1, softWrap = false,
+                    )
                 }
 
             @Composable
@@ -203,7 +226,7 @@ fun ClockScreen(
 
             @Composable
             fun DigitsLine(digits: String, sideVisible: Boolean) = Row {
-                Digits(digits, with(density) { digitSize.toPx() }, big, Modifier.alignBy(LastBaseline))
+                Digits(digits, with(density) { digitSize.toPx() }, big, Modifier.alignBy(LastBaseline), colon = colonOverride ?: colonVisible)
                 if (showSide) {
                     Spacer(Modifier.width(with(density) { (sideSize.toPx() * 0.15f).toDp() }))
                     // Invisible copy on the hours line keeps both portrait lines centred identically.
@@ -235,28 +258,37 @@ fun ClockScreen(
                 val sep = if (portrait) "\n" else "  ·  "
                 val footer = buildAnnotatedString {
                     parts.forEachIndexed { i, p -> if (i > 0) append(sep); append(p) }
-                    if (batteryInfo != null) {
+                    // Status: padlock and battery together (one line in portrait).
+                    if (showStatus) {
                         if (parts.isNotEmpty()) append(sep)
-                        appendInlineContent("battery", "[battery]")
-                        append(" ${batteryInfo.level}%")
+                        if (locked != null) appendInlineContent("lock", "[lock]")
+                        if (locked != null && batteryInfo != null) append("  ")
+                        if (batteryInfo != null) {
+                            appendInlineContent("battery", "[battery]")
+                            append(" ${batteryInfo.level}%")
+                        }
                     }
                 }
                 val footerStyle = digitStyle(dateSize, fg.copy(alpha = fg.alpha * settings.infoBrightness.coerceIn(0.3f, 1f)), FontWeight.Light)
                     .copy(letterSpacing = 0.08.em, lineHeight = FOOTER_LINE_HEIGHT.em)
                 // For measuring, two block characters stand in for the battery icon.
-                val footerW = measurer.measure(footer.text.replace("[battery]", "\u2588\u2588"), footerStyle).size.width
+                val footerW = measurer.measure(
+                    footer.text.replace("[battery]", "\u2588\u2588").replace("[lock]", "\u2588"), footerStyle,
+                ).size.width
                 val shrink = if (footerW > availW) availW / footerW else 1f
                 val footerFinal = footerStyle.copy(fontSize = dateSize * shrink)
                 val footerPx = with(density) { footerFinal.fontSize.toPx() }
                 EffectLayers(effect, settings.effectAmount, Modifier.padding(top = with(density) { (dateSize.toPx() * 0.6f).toDp() })) { glow, a ->
-                    val inline = if (batteryInfo == null) emptyMap() else mapOf(
-                        "battery" to InlineTextContent(Placeholder(1.6.em, 0.78.em, PlaceholderVerticalAlign.TextCenter)) {
-                            BatteryGlyph(
-                                batteryInfo, footerFinal.color.copy(alpha = footerFinal.color.alpha * a), Modifier.fillMaxSize(),
-                                blurPx = glow?.let { it.relRadius * blurRef(footerPx) } ?: 0f,
-                            )
-                        }
-                    )
+                    val glyphColor = footerFinal.color.copy(alpha = footerFinal.color.alpha * a)
+                    val glyphBlur = glow?.let { it.relRadius * blurRef(footerPx) } ?: 0f
+                    val inline = buildMap {
+                        if (batteryInfo != null) put("battery", InlineTextContent(Placeholder(1.6.em, 0.78.em, PlaceholderVerticalAlign.TextCenter)) {
+                            BatteryGlyph(batteryInfo, glyphColor, Modifier.fillMaxSize(), blurPx = glyphBlur)
+                        })
+                        if (locked != null) put("lock", InlineTextContent(Placeholder(0.8.em, 1.0.em, PlaceholderVerticalAlign.TextCenter)) {
+                            LockGlyph(locked, glyphColor, Modifier.fillMaxSize(), blurPx = glyphBlur)
+                        })
+                    }
                     androidx.compose.material3.Text(
                         footer, style = footerFinal.forLayer(glow, a, blurRef(footerPx)), inlineContent = inline,
                     )

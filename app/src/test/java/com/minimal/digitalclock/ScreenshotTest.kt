@@ -32,6 +32,7 @@ class ScreenshotTest {
             showBattery = false; keepOnOnlyWhileCharging = false; blackOnBattery = false
             calendar = CalendarSystem.GREGORIAN; secondCalendar = null; calendarNativeLanguage = false
             calendarShowYear = false; hijriAdjustDays = 0; infoBrightness = 0.6f
+            showLockState = false; blinkColon = false; orientation = ClockOrientation.AUTO
             block()
         }
 
@@ -522,6 +523,44 @@ class ScreenshotTest {
     fun infoBrightness100() {
         val s = settings { showBattery = true; infoBrightness = 1f }
         rule.setContent { ClockScreen(s, {}, battery = BatteryState(76, false)) }; shot("info_100")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun lockClosed() {
+        val s = settings { showLockState = true; showBattery = true }
+        rule.setContent { ClockScreen(s, {}, battery = BatteryState(76, false), lockedOverride = true) }; shot("lock_closed")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun lockOpenLed() {
+        val s = settings { showLockState = true; clockStyle = ClockStyle.SEGMENT_LED; foreground = 0xFF46CDFF.toInt(); infoBrightness = 0.85f }
+        rule.setContent { ClockScreen(s, {}, lockedOverride = false) }; shot("lock_open_led")
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    fun lockPortrait() {
+        val s = settings { showLockState = true; showBattery = true; foreground = 0xFF81C784.toInt() }
+        rule.setContent { ClockScreen(s, {}, battery = BatteryState(54, true), lockedOverride = true) }; shot("lock_portrait")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun colonHiddenModern() {
+        val s = settings { blinkColon = true }
+        rule.setContent { ClockScreen(s, {}, colonOverride = false) }; shot("colon_hidden_modern")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun colonHiddenLed() {
+        val s = settings { blinkColon = true; clockStyle = ClockStyle.SEGMENT_LED; foreground = 0xFF46CDFF.toInt() }
+        rule.setContent { ClockScreen(s, {}, colonOverride = false) }; shot("colon_hidden_led")
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    fun screenSaverForcedLandscape() {
+        // A portrait window, as some phones give the screen saver, with Orientation = Landscape.
+        val s = settings { orientation = ClockOrientation.LANDSCAPE; clockStyle = ClockStyle.SEGMENT_THICK }
+        rule.setContent { OrientedContent(s.orientation) { ClockScreen(s, onOpenSettings = null) } }
+        shot("screensaver_forced_landscape")
     }
 
     @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")

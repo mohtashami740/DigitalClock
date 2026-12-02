@@ -170,6 +170,12 @@ private fun SettingsList(
                 "Battery icon and percentage next to the date") { settings.showBattery = it }
         }
         item {
+            SwitchRow("Show lock state", settings.showLockState,
+                "Padlock next to the date: closed when your PIN, pattern or password is needed to use the phone") {
+                settings.showLockState = it
+            }
+        }
+        item {
             val label = if (settings.zoneIdString.isEmpty())
                 "System default (${ZoneId.systemDefault().id})" else settings.zoneIdString
             Row(Modifier.fillMaxWidth().clickable(onClick = onPickZone).padding(horizontal = 24.dp, vertical = 14.dp)) {

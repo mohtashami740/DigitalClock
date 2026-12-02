@@ -50,6 +50,10 @@ fun AppearanceScreen(settings: ClockSettings, onBack: () -> Unit, onCustomColor:
                 }
             }
         }
+        item {
+            SwitchRow("Blink colon", settings.blinkColon,
+                "The colon between hours and minutes blinks every half second (landscape only)") { settings.blinkColon = it }
+        }
         if (settings.clockStyle.isSegment) item {
             SwitchRow("Show unlit segments", settings.showUnlitSegments,
                 "Faint outline of the unused segments, like a real LED display") { settings.showUnlitSegments = it }

@@ -78,6 +78,8 @@ fun SegmentText(
     /** > 0: draw only a blurred copy of the lit segments (used for glow/halo layers). */
     blurPx: Float = 0f,
     look: SegmentLook = SegmentLook.THIN,
+    /** False hides the colon (it still takes its place), for the blinking colon. */
+    colonVisible: Boolean = true,
 ) {
     val digitH = fontPx * DIGIT_HEIGHT
     val top = (fontPx - digitH) / 2f
@@ -103,7 +105,7 @@ fun SegmentText(
         for (c in text) {
             when {
                 c.isDigit() -> digitSegments(c - '0', Offset(x, top), digitH, look.thickness, skew, lit, unlit)
-                c == ':' -> colonSegments(Offset(x, top), digitH, look.thickness, skew, lit)
+                c == ':' -> if (colonVisible) colonSegments(Offset(x, top), digitH, look.thickness, skew, lit)
             }
             x += charWidth(c, digitH) + SPACING * digitH
         }

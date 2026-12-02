@@ -46,10 +46,18 @@ class ClockDreamService : DreamService(), LifecycleOwner, SavedStateRegistryOwne
                 screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
             }
         }
+        // Ask Android for the chosen orientation; if it is not honoured, OrientedContent turns the clock.
+        window?.attributes = window?.attributes?.apply {
+            screenOrientation = when (settings.orientation) {
+                ClockOrientation.AUTO -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                ClockOrientation.PORTRAIT -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                ClockOrientation.LANDSCAPE -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
+        }
         val view = ComposeView(this).apply {
             setViewTreeLifecycleOwner(this@ClockDreamService)
             setViewTreeSavedStateRegistryOwner(this@ClockDreamService)
-            setContent { ClockScreen(settings, onOpenSettings = null) }
+            setContent { OrientedContent(settings.orientation) { ClockScreen(settings, onOpenSettings = null) } }
         }
         setContentView(view)
     }

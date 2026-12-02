@@ -62,6 +62,10 @@ class ClockSettings(context: Context) {
     /** With [keepOnOnlyWhileCharging]: on battery, show a black, dimmed screen (tap shows the clock briefly). */
     var blackOnBattery by pref("blackOnBattery", false)
     var showBattery by pref("showBattery", false)
+    /** Padlock in the info line: closed when the PIN/pattern/password is needed to use the phone. */
+    var showLockState by pref("showLockState", false)
+    /** Colon visible for half of every second (landscape). */
+    var blinkColon by pref("blinkColon", false)
 
     // ---- Calendar for the date line ----
     var calendarOrdinal by pref("calendar", CalendarSystem.GREGORIAN.ordinal)
