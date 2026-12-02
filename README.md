@@ -42,6 +42,7 @@ On the release page, tap the `.apk` file under **Assets**, open it on your phone
 - Digit and background colors: presets, a custom color picker, a swap button, and an adjustable brightness for the date line.
 - Keep screen on, custom brightness (dim for night), burn-in protection (slow drift).
 - Optional: keep the screen on only while charging (with an optional black, dimmed screen when unplugged), a battery level indicator, and use as Android screen saver (shows the clock while charging or docked).
+- Optional: a padlock showing whether the phone is locked (PIN, pattern or password needed), and a blinking colon.
 - Optional "show over lock screen".
 - Orientation: auto / portrait / landscape.
 
