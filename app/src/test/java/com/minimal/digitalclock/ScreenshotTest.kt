@@ -590,6 +590,15 @@ class ScreenshotTest {
         shot("rain_heavy")
     }
 
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun rainGrey() {
+        // Similar to a grey rainy-day photo: light grey digits on a dark grey background.
+        val s = settings { visualEffect = VisualEffect.RAIN; effectAmount = 0.8f; foreground = 0xFFE0E0E0.toInt(); background = 0xFF1C1C1E.toInt() }
+        rule.setContent { ClockScreen(s, {}) }
+        repeat(5) { rule.mainClock.advanceTimeBy(1_000) }
+        shot("rain_grey")
+    }
+
     @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")
     fun aboutScreen() {
         rule.mainClock.autoAdvance = false

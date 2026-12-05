@@ -9,23 +9,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
 import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Rain on the glass in front of the clock: still beads plus larger drops that slide down in stops
- * and starts (stick–slip, like real rain on a window), wobble a little and leave a beaded trail.
- * Updated about 30 times a second; nothing runs while the screen is off (no frames are drawn).
+ * Rain on the glass in front of the clock. Drops flatten out on glass, so every drop has its own
+ * uneven, rounded outline. Still drops are drawn once into an image; larger drops slide down in
+ * stops and starts (stick–slip), wander a little, grow heavier at the bottom while running and
+ * leave a short beaded trail. Updated about 30 times a second; nothing runs while the screen is off.
  */
 @Composable
 fun RainGlass(modifier: Modifier, amount: () -> Float, digitColor: Color) {
@@ -43,28 +54,76 @@ fun RainGlass(modifier: Modifier, amount: () -> Float, digitColor: Color) {
             delay(RAIN_FRAME_MS) // ~30 updates per second is plenty for drops and saves battery
         }
     }
-    // The size comes from layout (not from drawing), so the rain can start before the first frame is drawn.
-    Canvas(modifier.onSizeChanged { sim.resize(it.toSize()) }) {
+    Canvas(
+        modifier
+            // The size comes from layout (not from drawing), so the rain can start before the first frame.
+            .onSizeChanged { sim.resize(it.toSize()) }
+            // Still drops: drawn once into an image (redone only if the size or colour changes).
+            .drawWithCache {
+                val image = sim.stillDropsImage(this, digitColor)
+                onDrawBehind { if (image != null) drawImage(image, alpha = rainAlpha(amount())) }
+            }
+    ) {
         frame // read: redraw on every simulation step (draw phase only, no recomposition)
-        sim.draw(this, digitColor, amount())
+        sim.drawSliding(this, digitColor, rainAlpha(amount()))
     }
 }
 
 const val RAIN_FRAME_MS = 25L
 
+private fun rainAlpha(amount: Float) = 0.4f + 0.6f * amount.coerceIn(0f, 1f)
+
+/** An uneven, rounded outline: radius factors around the centre, smoothed so the edge stays soft. */
+private class Blob(rnd: Random, irregularity: Float) {
+    val k: FloatArray = run {
+        val n = 14
+        var r = FloatArray(n) { 1f + (rnd.nextFloat() * 2 - 1) * irregularity }
+        repeat(1) { r = FloatArray(n) { i -> (r[(i + n - 1) % n] + 2 * r[i] + r[(i + 1) % n]) / 4 } }
+        r
+    }
+    /** Slightly turned and squashed, so the drops don't all look alike. */
+    val turn = rnd.nextFloat() * 2 * PI.toFloat()
+    val squash = 0.7f + rnd.nextFloat() * 0.4f
+
+    /**
+     * Outline around [c] with radius [r]. [stretch] > 1 makes a running drop heavier at the bottom
+     * and slightly narrower on top.
+     */
+    fun path(c: Offset, r: Float, stretch: Float = 1f): Path {
+        val n = k.size
+        val pts = List(n) { i ->
+            val a = turn + i * 2 * PI.toFloat() / n
+            val dx = cos(a); val dy = sin(a) * squash
+            val down = max(0f, dy)  // 0 at the top half, up to 1 at the bottom
+            val rr = r * k[i] * (1f + (stretch - 1f) * down * 1.4f)
+            Offset(c.x + dx * rr * (1f - (stretch - 1f) * 0.25f), c.y + dy * rr)
+        }
+        // Smooth closed curve through the midpoints of the polygon.
+        return Path().apply {
+            val m0 = (pts[n - 1] + pts[0]) / 2f
+            moveTo(m0.x, m0.y)
+            for (i in 0 until n) {
+                val p = pts[i]; val m = (p + pts[(i + 1) % n]) / 2f
+                quadraticTo(p.x, p.y, m.x, m.y)
+            }
+            close()
+        }
+    }
+}
+
 private class Drop(
     var x: Float, var y: Float, var r: Float,
-    var speed: Float = 0f, var stuckFor: Float = 0f, val phase: Float,
+    var speed: Float = 0f, var stuckFor: Float = 0f, val phase: Float, val blob: Blob,
 ) {
     val trail = ArrayDeque<Offset>() // recent positions, newest last
 }
 
-private class Bead(val x: Float, val y: Float, val r: Float)
+private class StillDrop(val x: Float, val y: Float, val r: Float, val blob: Blob)
 
 internal class RainSim(private val rnd: Random) {
     private var size = Size.Zero
     private val drops = mutableListOf<Drop>()
-    private var beads = emptyList<Bead>()
+    private var still = emptyList<StillDrop>()
     private var time = 0f
     private val unit get() = min(size.width, size.height)
 
@@ -72,9 +131,11 @@ internal class RainSim(private val rnd: Random) {
         if (s == size || s.minDimension <= 0f) return
         size = s
         drops.clear()
-        // Still beads all over the glass (stored relative to the size so they stay put).
-        beads = List(260) {
-            Bead(rnd.nextFloat(), rnd.nextFloat(), 0.002f + rnd.nextFloat().let { it * it } * 0.009f)
+        // Still drops all over the glass, mostly small, a few large (positions relative to the size).
+        still = List(240) {
+            val big = rnd.nextFloat() < 0.12f
+            val r = if (big) 0.011f + rnd.nextFloat() * 0.024f else 0.002f + rnd.nextFloat().let { it * it } * 0.009f
+            StillDrop(rnd.nextFloat(), rnd.nextFloat(), r, Blob(rnd, if (big) 0.38f else 0.22f))
         }
     }
 
@@ -84,6 +145,7 @@ internal class RainSim(private val rnd: Random) {
             x = rnd.nextFloat() * size.width,
             y = if (anywhere) rnd.nextFloat() * size.height else -r - rnd.nextFloat() * size.height * 0.3f,
             r = r, stuckFor = rnd.nextFloat() * 2f, phase = rnd.nextFloat() * 6.28f,
+            blob = Blob(rnd, 0.28f),
         )
     }
 
@@ -119,30 +181,35 @@ internal class RainSim(private val rnd: Random) {
         }
     }
 
-    fun draw(scope: DrawScope, tint: Color, amount: Float) = with(scope) {
-        val a = 0.35f + 0.65f * amount.coerceIn(0f, 1f)
-        val rim = Color.White
-        // Still beads.
-        for (b in beads) {
-            val c = Offset(b.x * size.width, b.y * size.height)
-            val r = b.r * unit
-            drawCircle(rim.copy(alpha = 0.18f * a), r, c)
-            drawCircle(rim.copy(alpha = 0.55f * a), r * 0.3f, c + Offset(-r * 0.3f, -r * 0.3f))
+    /** The still drops as one image, drawn at full strength (the amount fades it when drawn). */
+    fun stillDropsImage(density: androidx.compose.ui.unit.Density, tint: Color): ImageBitmap? {
+        if (size.minDimension <= 0f) return null
+        val image = ImageBitmap(size.width.roundToInt(), size.height.roundToInt())
+        CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(image), size) {
+            for (s in still) {
+                val r = s.r * unit
+                drawDrop(s.blob, Offset(s.x * size.width, s.y * size.height), r, 1f, tint, 1f)
+            }
         }
+        return image
+    }
+
+    fun drawSliding(scope: DrawScope, tint: Color, a: Float) = with(scope) {
+        val rim = Color.White
         for (d in drops) {
             // Trail: a faint wet streak with tiny beads left behind, fading with age.
             if (d.trail.size > 2) {
-                val streak = androidx.compose.ui.graphics.Path().apply {
+                val streak = Path().apply {
                     moveTo(d.trail.first().x, d.trail.first().y)
                     d.trail.forEach { lineTo(it.x, it.y) }
                 }
                 drawPath(
                     streak,
                     Brush.verticalGradient(
-                        0f to Color.Transparent, 1f to rim.copy(alpha = 0.11f * a),
+                        0f to Color.Transparent, 1f to rim.copy(alpha = 0.07f * a),
                         startY = d.trail.first().y, endY = d.y,
                     ),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(d.r * 0.7f, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                    style = Stroke(d.r * 0.4f, cap = StrokeCap.Round),
                 )
             }
             d.trail.forEachIndexed { k, p ->
@@ -151,23 +218,33 @@ internal class RainSim(private val rnd: Random) {
                 drawCircle(rim.copy(alpha = 0.30f * a * fresh), d.r * 0.22f, p)
                 drawCircle(rim.copy(alpha = 0.6f * a * fresh), d.r * 0.07f, p + Offset(-d.r * 0.06f, -d.r * 0.06f))
             }
-            drawDrop(Offset(d.x, d.y), d.r, stretch = 1f + min(0.9f, d.speed / unit * 2f), tint, a)
+            drawDrop(d.blob, Offset(d.x, d.y), d.r, 1f + min(0.6f, d.speed / unit * 1.5f), tint, a)
         }
     }
 
-    /** One drop: a hint of the clock's colour inside, a bright rim, a darker lower edge and a highlight. */
-    private fun DrawScope.drawDrop(c: Offset, r: Float, stretch: Float, tint: Color, a: Float) {
-        val h = r * stretch
-        val topLeft = Offset(c.x - r, c.y - h)
-        val oval = Size(r * 2, h * 2)
-        drawOval(Color.Black.copy(alpha = 0.25f * a), topLeft + Offset(0f, r * 0.15f), oval)
-        drawOval(
-            Brush.radialGradient(
-                0f to tint.copy(alpha = 0.35f * a), 0.65f to tint.copy(alpha = 0.14f * a), 1f to Color.White.copy(alpha = 0.55f * a),
-                center = c, radius = max(r, h),
+    /**
+     * One drop as it looks on glass: it darkens what is behind it, gathers light in its lower part
+     * (with a hint of the clock's colour), has a thin bright rim and a crisp highlight near the top.
+     */
+    private fun DrawScope.drawDrop(blob: Blob, c: Offset, r: Float, stretch: Float, tint: Color, a: Float) {
+        val outline = blob.path(c, r, stretch)
+        val b = outline.getBounds()
+        drawPath(outline, Color.Black.copy(alpha = 0.40f * a))
+        drawPath(
+            outline,
+            Brush.verticalGradient(
+                0f to Color.Transparent,
+                0.5f to tint.copy(alpha = 0.10f * a),
+                1f to Color.White.copy(alpha = 0.42f * a),
+                startY = b.top, endY = b.bottom,
             ),
-            topLeft, oval,
         )
-        drawCircle(Color.White.copy(alpha = 0.85f * a), r * 0.22f, c + Offset(-r * 0.35f, -h * 0.4f))
+        drawPath(outline, Color.White.copy(alpha = 0.30f * a), style = Stroke(max(1f, r * 0.07f)))
+        // Highlight: a small flattened gleam on the upper left.
+        val hw = r * 0.42f; val hh = r * 0.20f
+        drawOval(
+            Color.White.copy(alpha = 0.85f * a),
+            Offset(b.left + b.width * 0.22f, b.top + b.height * 0.14f), Size(hw, hh),
+        )
     }
 }
