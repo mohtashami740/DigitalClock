@@ -15,22 +15,29 @@ android {
         minSdk = 26
         targetSdk = 35
         // Bump both for every release: versionCode must always increase.
-        versionCode = 12
-        versionName = "1.9.1"
+        versionCode = 13
+        versionName = "1.9.2"
 
         buildConfigField("long", "BUILD_TIME", "${System.currentTimeMillis()}L")
         buildConfigField("String", "GITHUB_URL", "\"https://github.com/mohtashami740/DigitalClock\"")
     }
 
-    // Signing details live in keystore/keystore.properties, which is not in the repository:
+    // Release signing. On GitHub (automatic releases) the key comes from encrypted secrets via
+    // environment variables; locally from keystore/keystore.properties, which is not in the repository:
     //   storeFile=release.jks
     //   storePassword=...
     //   keyAlias=...
     //   keyPassword=...
-    // Without it the release APK is unsigned (use assembleDebug for a test build).
+    // Without either, the release APK is unsigned (use assembleDebug for a test build).
     val keystoreProps = rootProject.file("keystore/keystore.properties")
+    val ciKeystore = System.getenv("KEYSTORE_FILE")
     signingConfigs {
-        if (keystoreProps.exists()) create("release") {
+        if (ciKeystore != null) create("release") {
+            storeFile = file(ciKeystore)
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KEY_ALIAS")
+            keyPassword = System.getenv("KEY_PASSWORD")
+        } else if (keystoreProps.exists()) create("release") {
             val props = Properties().apply { keystoreProps.inputStream().use { load(it) } }
             storeFile = rootProject.file("keystore/" + props.getProperty("storeFile"))
             storePassword = props.getProperty("storePassword")
@@ -79,6 +86,7 @@ dependencies {
 val robolectricRuntime: Configuration by configurations.creating
 dependencies {
     robolectricRuntime("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectricRuntime("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
 }
 val copyRobolectricRuntime by tasks.registering(Copy::class) {
     from(robolectricRuntime)
@@ -86,6 +94,8 @@ val copyRobolectricRuntime by tasks.registering(Copy::class) {
 }
 tasks.withType<Test>().configureEach {
     dependsOn(copyRobolectricRuntime)
+    // -PskipScreenshots runs only the logic tests (the screenshot tests take a long time).
+    if (project.hasProperty("skipScreenshots")) filter { excludeTestsMatching("*ScreenshotTest") }
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-deps").get().asFile.absolutePath)
 }

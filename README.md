@@ -59,6 +59,12 @@ For a quick installable test build:
 ./gradlew assembleDebug
 ```
 
+### Releasing
+New versions are published automatically: raise `versionCode` and `versionName` in
+`app/build.gradle.kts`, add `release-notes/<versionName>.md`, and merge into `main`. The **Release**
+workflow then runs the tests, builds and signs the APK, and publishes the GitHub release.
+It needs the signing key as repository secrets; see `.github/workflows/release.yml`.
+
 ### Signing a release
 The signing key is not in this repository. To sign release builds, create `keystore/keystore.properties`:
 ```
