@@ -34,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -177,6 +179,7 @@ fun ClockScreen(
                 (Random.nextFloat() * 2 - 1).times(slackY * 0.8f).toInt(),
             )
         }
+        var clockRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
         val drift by animateIntOffsetAsState(target, tween(3000), label = "drift")
 
         val hourPattern = if (settings.use24Hour) "HH" else "h"
@@ -186,7 +189,8 @@ fun ClockScreen(
         val amPm = now.format(DateTimeFormatter.ofPattern("a", Locale.US))
 
         Column(
-            Modifier.align(Alignment.Center).offset { drift },
+            // Report where the clock is (before the drift offset; the drift is added below).
+            Modifier.align(Alignment.Center).onGloballyPositioned { clockRect = it.boundsInParent() }.offset { drift },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val big = digitStyle(digitSize, fg)
@@ -302,6 +306,7 @@ fun ClockScreen(
             amount = { settings.effectAmount },
             tint = { Color(settings.glassTint.argb) },
             digitColor = fg,
+            lightRect = { clockRect?.translate(drift.x.toFloat(), drift.y.toFloat()) },
             shift = { IntOffset(-drift.x / 2, -drift.y / 2) },
         )
 

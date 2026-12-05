@@ -39,8 +39,16 @@ import kotlin.random.Random
  * leave a short beaded trail. Updated about 30 times a second; nothing runs while the screen is off.
  */
 @Composable
-fun RainGlass(modifier: Modifier, amount: () -> Float, digitColor: Color) {
+fun RainGlass(
+    modifier: Modifier, amount: () -> Float, digitColor: Color,
+    /** Where the clock is (in this layer's coordinates): drops near it pick up the digit colour. */
+    lightRect: () -> androidx.compose.ui.geometry.Rect? = { null },
+) {
     val sim = remember { RainSim(Random(42)) }
+    // The still-drop image only follows the clock in small steps (it drifts slowly for burn-in protection).
+    val stillLight by remember {
+        androidx.compose.runtime.derivedStateOf { lightRect()?.let { sim.quantize(it) } }
+    }
     var frame by remember { mutableLongStateOf(0L) }
     LaunchedEffect(sim) {
         var last = -1L
@@ -61,12 +69,12 @@ fun RainGlass(modifier: Modifier, amount: () -> Float, digitColor: Color) {
             // Still drops: drawn once into an image (redone only if the size or colour changes).
             .drawWithCache {
                 sim.stillVersion // read: rebuild the image when drops land, merge or are swallowed
-                val image = sim.stillDropsImage(this, digitColor)
+                val image = sim.stillDropsImage(this, digitColor, stillLight)
                 onDrawBehind { if (image != null) drawImage(image, alpha = rainAlpha(amount())) }
             }
     ) {
         frame // read: redraw on every simulation step (draw phase only, no recomposition)
-        sim.drawSliding(this, digitColor, rainAlpha(amount()))
+        sim.drawSliding(this, digitColor, rainAlpha(amount()), lightRect())
     }
 }
 
@@ -116,6 +124,8 @@ private class Drop(
     var x: Float, var y: Float, var r: Float,
     var speed: Float = 0f, var stuckFor: Float = 0f, val phase: Float, val blob: Blob,
 ) {
+    var vx = 0f       // sideways drift, e.g. after swallowing a drop to one side
+    var residue = 0f  // time until the next tiny drop is left behind (big drops)
     val trail = ArrayDeque<Offset>() // recent positions, newest last
 }
 
@@ -210,12 +220,27 @@ internal class RainSim(private val rnd: Random) {
                 }
             }
             d.y += d.speed * dt
-            // Drops wander sideways as they find their way down the glass.
-            d.x += sin(time * 2.3f + d.phase) * unit * 0.05f * dt * min(1f, d.speed / unit * 3f)
+            // Drops wander sideways as they find their way down the glass, and keep some of the push
+            // they got from merging with a drop to one side.
+            val moving = min(1f, d.speed / unit * 3f)
+            d.x += (sin(time * 2.3f + d.phase) * unit * 0.05f * moving + d.vx * moving) * dt
+            d.vx *= kotlin.math.exp(-1.5f * dt)
             if (d.speed > 0f) {
                 d.trail.addLast(Offset(d.x, d.y))
-                while (d.trail.size > 14) d.trail.removeFirst()
+                // Bigger drops leave a longer wet trace.
+                val keep = (14 + d.r / unit * 1100).toInt().coerceAtMost(70)
+                while (d.trail.size > keep) d.trail.removeFirst()
                 absorbStill(d)
+                // Big drops leave tiny drops behind on the glass, which stay there.
+                if (d.r > unit * 0.02f) {
+                    d.residue -= dt
+                    if (d.residue <= 0f && still.size < 420) {
+                        d.residue = 0.12f + rnd.nextFloat() * 0.18f
+                        val bx = (d.x + (rnd.nextFloat() - 0.5f) * d.r * 0.6f) / size.width
+                        val by = (d.y - d.r * 1.8f) / size.height
+                        if (by in 0f..1f) { addStill(bx, by, 0.0025f + rnd.nextFloat() * 0.003f); stillChanged = true }
+                    }
+                }
             }
             if (d.y - d.r > size.height) drops[i] = newDrop(anywhere = false)
         }
@@ -246,6 +271,14 @@ internal class RainSim(private val rnd: Random) {
             val dx = s.x * size.width - d.x; val dy = s.y * size.height - d.y; val reach = s.r * unit + d.r
             if (dx * dx + dy * dy < reach * reach) {
                 it.remove()
+                // The two drops pull together at their common centre (weighted by water), so a drop
+                // to one side pulls the runner over: its path bends towards it.
+                val w1 = d.r * d.r; val w2 = (s.r * unit).let { r -> r * r }
+                val nx = (d.x * w1 + (d.x + dx) * w2) / (w1 + w2)
+                val ny = (d.y * w1 + (d.y + dy) * w2) / (w1 + w2)
+                d.vx += (nx - d.x) * 2.5f
+                d.x = nx
+                d.y = max(d.y, ny) // never back up the glass
                 d.r = min(MAX_DROP_RADIUS * unit, mergedRadius(d.r, s.r * unit))
                 stillChanged = true
             }
@@ -258,10 +291,30 @@ internal class RainSim(private val rnd: Random) {
             val a = drops[i]; val b = drops[j]
             if (!touching(a.x - b.x, a.y - b.y, a.r, b.r)) continue
             val (keep, gone) = if (a.y >= b.y) a to b else b to a
+            val w1 = keep.r * keep.r; val w2 = gone.r * gone.r
+            val nx = (keep.x * w1 + gone.x * w2) / (w1 + w2)
+            keep.vx += (nx - keep.x) * 2.5f
+            keep.x = nx
             keep.r = min(MAX_DROP_RADIUS * unit, mergedRadius(keep.r, gone.r))
             keep.stuckFor = 0f // the extra weight sets it going
             drops[if (gone === a) i else j] = newDrop(anywhere = false)
         }
+    }
+
+    /** The clock's position rounded to small steps, so the still-drop image isn't redrawn on every drift frame. */
+    fun quantize(r: androidx.compose.ui.geometry.Rect): androidx.compose.ui.geometry.Rect {
+        val step = max(1f, unit * 0.01f)
+        fun q(v: Float) = kotlin.math.round(v / step) * step
+        return androidx.compose.ui.geometry.Rect(q(r.left), q(r.top), q(r.right), q(r.bottom))
+    }
+
+    /** How much of the clock's light reaches a drop: 1 on the clock, fading to 0 a little way off. */
+    internal fun lightAt(c: Offset, light: androidx.compose.ui.geometry.Rect?): Float {
+        if (light == null) return 0f
+        val dx = max(0f, max(light.left - c.x, c.x - light.right))
+        val dy = max(0f, max(light.top - c.y, c.y - light.bottom))
+        val d = kotlin.math.hypot(dx, dy)
+        return (1f - d / (unit * 0.12f)).coerceIn(0f, 1f)
     }
 
     /** For tests: the sliding drops as (x, y, radius) in pixels. */
@@ -271,19 +324,20 @@ internal class RainSim(private val rnd: Random) {
     internal fun unitPx() = unit
 
     /** The still drops as one image, drawn at full strength (the amount fades it when drawn). */
-    fun stillDropsImage(density: androidx.compose.ui.unit.Density, tint: Color): ImageBitmap? {
+    fun stillDropsImage(density: androidx.compose.ui.unit.Density, tint: Color, light: androidx.compose.ui.geometry.Rect? = null): ImageBitmap? {
         if (size.minDimension <= 0f) return null
         val image = ImageBitmap(size.width.roundToInt(), size.height.roundToInt())
         CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(image), size) {
             for (s in still) {
                 val r = s.r * unit
-                drawDrop(s.blob, Offset(s.x * size.width, s.y * size.height), r, 1f, tint, 1f)
+                val c = Offset(s.x * size.width, s.y * size.height)
+                drawDrop(s.blob, c, r, 1f, tint, 1f, lightAt(c, light))
             }
         }
         return image
     }
 
-    fun drawSliding(scope: DrawScope, tint: Color, a: Float) = with(scope) {
+    fun drawSliding(scope: DrawScope, tint: Color, a: Float, light: androidx.compose.ui.geometry.Rect? = null) = with(scope) {
         val rim = Color.White
         for (d in drops) {
             // Trail: a faint wet streak with tiny beads left behind, fading with age.
@@ -307,28 +361,37 @@ internal class RainSim(private val rnd: Random) {
                 drawCircle(rim.copy(alpha = 0.30f * a * fresh), d.r * 0.22f, p)
                 drawCircle(rim.copy(alpha = 0.6f * a * fresh), d.r * 0.07f, p + Offset(-d.r * 0.06f, -d.r * 0.06f))
             }
-            drawDrop(d.blob, Offset(d.x, d.y), d.r, 1f + min(0.6f, d.speed / unit * 1.5f), tint, a)
+            val c = Offset(d.x, d.y)
+            drawDrop(d.blob, c, d.r, 1f + min(0.6f, d.speed / unit * 1.5f), tint, a, lightAt(c, light))
         }
     }
 
     /**
-     * One drop as it looks on glass: it darkens what is behind it, gathers light in its lower part
-     * (with a hint of the clock's colour), has a thin bright rim and a crisp highlight near the top.
+     * One drop as it looks on glass: it darkens what is behind it, gathers light in its lower part,
+     * has a thin bright rim and a crisp highlight near the top. Near the clock ([glow] up to 1) it
+     * refracts the digits' light: the lower part, the rim and a soft glow around it take their colour.
      */
-    private fun DrawScope.drawDrop(blob: Blob, c: Offset, r: Float, stretch: Float, tint: Color, a: Float) {
+    private fun DrawScope.drawDrop(blob: Blob, c: Offset, r: Float, stretch: Float, tint: Color, a: Float, glow: Float = 0f) {
         val outline = blob.path(c, r, stretch)
         val b = outline.getBounds()
-        drawPath(outline, Color.Black.copy(alpha = 0.40f * a))
+        val lit = androidx.compose.ui.graphics.lerp(Color.White, tint, 0.75f * glow)
+        if (glow > 0.02f) {
+            drawCircle(
+                Brush.radialGradient(0f to tint.copy(alpha = 0.20f * glow * a), 1f to Color.Transparent, center = c, radius = r * 2.2f),
+                r * 2.2f, c,
+            )
+        }
+        drawPath(outline, Color.Black.copy(alpha = (0.40f - 0.15f * glow) * a))
         drawPath(
             outline,
             Brush.verticalGradient(
                 0f to Color.Transparent,
-                0.5f to tint.copy(alpha = 0.10f * a),
-                1f to Color.White.copy(alpha = 0.42f * a),
+                0.5f to tint.copy(alpha = (0.10f + 0.30f * glow) * a),
+                1f to lit.copy(alpha = (0.42f + 0.33f * glow) * a),
                 startY = b.top, endY = b.bottom,
             ),
         )
-        drawPath(outline, Color.White.copy(alpha = 0.30f * a), style = Stroke(max(1f, r * 0.07f)))
+        drawPath(outline, androidx.compose.ui.graphics.lerp(Color.White, tint, 0.6f * glow).copy(alpha = (0.30f + 0.25f * glow) * a), style = Stroke(max(1f, r * 0.07f)))
         // Highlight: a small flattened gleam on the upper left.
         val hw = r * 0.42f; val hh = r * 0.20f
         drawOval(

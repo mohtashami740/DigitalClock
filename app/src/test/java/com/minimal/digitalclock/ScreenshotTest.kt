@@ -599,6 +599,23 @@ class ScreenshotTest {
         shot("rain_grey")
     }
 
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun rainColorOrange() {
+        val s = settings { visualEffect = VisualEffect.RAIN; effectAmount = 0.9f; clockStyle = ClockStyle.SEGMENT_LED; foreground = 0xFFFF8A65.toInt() }
+        rule.setContent { ClockScreen(s, {}) }
+        repeat(8) { rule.mainClock.advanceTimeBy(1_000) }
+        shot("rain_orange")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun rainLongRun() {
+        // After a longer shower: traces of big drops and bent paths have built up.
+        val s = settings { visualEffect = VisualEffect.RAIN; effectAmount = 1f; foreground = 0xFFE0E0E0.toInt(); background = 0xFF1C1C1E.toInt() }
+        rule.setContent { ClockScreen(s, {}) }
+        repeat(25) { rule.mainClock.advanceTimeBy(1_000) }
+        shot("rain_long")
+    }
+
     @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")
     fun aboutScreen() {
         rule.mainClock.autoAdvance = false
