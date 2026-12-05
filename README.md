@@ -34,7 +34,7 @@ On the release page, tap the `.apk` file under **Assets**, open it on your phone
 ## Features
 - Full-screen (immersive) display; the digits scale to fill the screen.
 - Four digit styles: modern thin font, or italic 7-segment in thin, thick or glowing LED style (with optional faint unlit segments).
-- Visual effects: halo, diffusion, foggy glass, dirty glass, cracked glass, tinted glass and reflective glass, with an adjustable amount and a live preview in Settings.
+- Visual effects: halo, diffusion, foggy glass, dirty glass, cracked glass, tinted glass, reflective glass and animated rainy glass, with an adjustable amount and a live preview in Settings.
 - Portrait shows hours over minutes; landscape shows `HH:mm` on one line.
 - 12/24-hour format, optional seconds, date and time zone name.
 - Date in the Gregorian, Islamic (Hijri), Chinese lunisolar, Hebrew or Solar Hijri (Persian) calendar, with an optional second calendar, the calendar's own language, the year, and a Hijri adjustment of ±2 days.
