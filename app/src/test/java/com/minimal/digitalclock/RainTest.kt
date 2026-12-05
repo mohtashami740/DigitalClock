@@ -18,7 +18,8 @@ class RainTest {
         val s = sim.still
         for (i in s.indices) for (j in i + 1 until s.size) {
             val d = hypot((s[i].x - s[j].x) * size.width, (s[i].y - s[j].y) * size.height)
-            assertTrue("still drops $i and $j overlap", d >= (s[i].r + s[j].r) * u)
+            // Compare the real (uneven) outlines, not just circles.
+            assertTrue("still drops $i and $j overlap", d >= (s[i].r * s[i].blob.reach + s[j].r * s[j].blob.reach) * u)
         }
     }
 
@@ -48,6 +49,21 @@ class RainTest {
     }
 
     @Test
+    fun aVeryNearDropAlsoMerges() {
+        val sim = sim()
+        sim.still.clear()
+        sim.addStill(0.5f, 0.5f, 0.01f)
+        val first = sim.still[0]
+        val u = sim.unitPx()
+        // Place the second drop so the outlines are 2 px apart (closer than the "near" gap).
+        val gapPx = 2f
+        val probe = Blob(Random(1), 0.22f) // same irregularity as small drops; its reach is close to the real one
+        val dist = first.r * u * first.blob.reach + 0.01f * u * probe.reach + gapPx
+        sim.addStill(0.5f + dist / size.width, 0.5f, 0.01f)
+        assertEquals("near drops should merge", 1, sim.still.size)
+    }
+
+    @Test
     fun afterRainingNoDropsOverlapAndNoneGrowsTooBig() {
         val sim = sim()
         repeat(1200) { sim.step(0.025f, amount = 1f) } // 30 seconds of heavy rain
@@ -57,6 +73,11 @@ class RainTest {
         for (i in visible.indices) for (j in i + 1 until visible.size) {
             val (x1, y1, r1) = visible[i]; val (x2, y2, r2) = visible[j]
             assertTrue("sliding drops overlap", hypot(x1 - x2, y1 - y2) >= r1 + r2)
+        }
+        // No still drop sits on (or right next to) a sliding drop either: it would have been swallowed.
+        for ((x, y, r) in visible) for (st in sim.still) {
+            val d = hypot(st.x * size.width - x, st.y * size.height - y)
+            assertTrue("a still drop overlaps a sliding drop", d >= r + st.r * u)
         }
         assertTrue(sim.slidingDrops().all { it.third <= MAX_DROP_RADIUS * u + 0.01f })
         assertTrue(sim.still.all { it.r <= MAX_DROP_RADIUS + 1e-6f })
