@@ -145,7 +145,7 @@ private fun water(r: Float) = r * r * r
 internal const val MAX_DROP_RADIUS = 0.05f
 
 /** Speed scale of the sliding drops (1 = the first version; lower is calmer). */
-internal const val RAIN_SPEED = 0.5f
+internal const val RAIN_SPEED = 0.25f
 
 internal class RainSim(private val rnd: Random) {
     private var size = Size.Zero
