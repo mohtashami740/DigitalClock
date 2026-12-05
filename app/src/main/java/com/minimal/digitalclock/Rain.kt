@@ -131,8 +131,15 @@ private class Drop(
 /** A drop resting on the glass. Position is relative to the size (0..1), [r] relative to the shorter side. */
 internal class StillDrop(val x: Float, val y: Float, val r: Float, val blob: Blob)
 
-/** Radius of one drop holding the water of two (areas add up, as volumes roughly do for flat drops). */
-internal fun mergedRadius(r1: Float, r2: Float) = kotlin.math.sqrt(r1 * r1 + r2 * r2)
+/**
+ * Radius of one drop holding the water of two. A raindrop on glass is a spherical cap that keeps its
+ * shape as it grows, so its volume goes with the cube of its size: volumes add up, r = ∛(r1³ + r2³).
+ * Two equal drops make one about 1.26× as wide; a big drop barely grows from a small one.
+ */
+internal fun mergedRadius(r1: Float, r2: Float) = kotlin.math.cbrt(r1 * r1 * r1 + r2 * r2 * r2)
+
+/** How much water a drop holds, for weighting where merged drops end up (proportional to r³). */
+private fun water(r: Float) = r * r * r
 
 /** Largest a drop can grow (relative to the shorter side): beyond this it would simply run away. */
 internal const val MAX_DROP_RADIUS = 0.05f
@@ -194,7 +201,7 @@ internal class RainSim(private val rnd: Random) {
                 dx * dx + dy * dy < reach * reach
             } ?: break
             removeStill(hit)
-            val w1 = cr * cr; val w2 = hit.r * hit.r
+            val w1 = water(cr); val w2 = water(hit.r)
             cx = (cx * w1 + hit.x * w2) / (w1 + w2)
             cy = (cy * w1 + hit.y * w2) / (w1 + w2)
             cr = min(MAX_DROP_RADIUS, mergedRadius(cr, hit.r))
@@ -293,7 +300,7 @@ internal class RainSim(private val rnd: Random) {
                 if (!toPaint.remove(s)) toErase += s
                 // The two drops pull together at their common centre (weighted by water), so a drop
                 // to one side pulls the runner over: its path bends towards it.
-                val w1 = d.r * d.r; val w2 = (s.r * unit).let { r -> r * r }
+                val w1 = water(d.r); val w2 = water(s.r * unit)
                 val nx = (d.x * w1 + (d.x + dx) * w2) / (w1 + w2)
                 val ny = (d.y * w1 + (d.y + dy) * w2) / (w1 + w2)
                 d.vx += (nx - d.x) * 2.5f
@@ -312,7 +319,7 @@ internal class RainSim(private val rnd: Random) {
             val reach = a.reach() + b.reach() + nearGap
             if ((a.x - b.x).let { it * it } + (a.y - b.y).let { it * it } >= reach * reach) continue
             val (keep, gone) = if (a.y >= b.y) a to b else b to a
-            val w1 = keep.r * keep.r; val w2 = gone.r * gone.r
+            val w1 = water(keep.r); val w2 = water(gone.r)
             val nx = (keep.x * w1 + gone.x * w2) / (w1 + w2)
             keep.vx += (nx - keep.x) * 2.5f
             keep.x = nx

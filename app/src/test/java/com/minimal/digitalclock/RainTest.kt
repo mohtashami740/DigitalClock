@@ -25,9 +25,12 @@ class RainTest {
 
     @Test
     fun mergingKeepsTheWater() {
-        val r = mergedRadius(3f, 4f)
-        assertEquals(5f, r, 1e-4f)                          // 3² + 4² = 5²
-        assertEquals(1.414f, mergedRadius(1f, 1f), 1e-3f)    // two equal drops: about 1.4× as wide
+        // Volumes (∝ r³) add up: 3³ + 4³ + 5³ = 6³.
+        assertEquals(6f, mergedRadius(mergedRadius(3f, 4f), 5f), 1e-3f)
+        assertEquals(1.26f, mergedRadius(1f, 1f), 1e-2f)     // two equal drops: about 1.26× as wide
+        // A big drop absorbing a small one barely grows, and never shrinks.
+        val r = mergedRadius(1f, 0.1f)
+        assertTrue(r > 1f && r < 1.001f)
     }
 
     @Test
