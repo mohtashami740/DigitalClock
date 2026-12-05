@@ -36,6 +36,7 @@ enum class VisualEffect(val label: String, val description: String) {
     CRACKED("Cracked glass", "A shattered pane in front of the clock"),
     TINTED("Tinted glass", "Coloured glass in front of the clock"),
     REFLECTIVE("Reflective glass", "Glossy glass with streaks of reflected light"),
+    RAIN("Rainy glass", "Raindrops sliding down the glass (animated)"),
 }
 
 /** Tint presets for [VisualEffect.TINTED]. */
@@ -70,6 +71,7 @@ fun VisualEffect.recipe(amount: Float): EffectRecipe {
             listOf(g(0.30f, 0.35f), g(0.10f, 0.7f), g(0.04f, 0.9f)), coreAlpha = (0.6f - 1.2f * t).coerceAtLeast(0f),
         )
         VisualEffect.DIRTY -> EffectRecipe(listOf(g(0.08f, 0.3f)), coreAlpha = 1f)
+        VisualEffect.RAIN -> EffectRecipe(listOf(g(0.06f, 0.3f)), coreAlpha = 1f) // a slight wet haze
         else -> EffectRecipe(emptyList(), 1f) // NONE and the pure glass effects
     }
 }
@@ -121,6 +123,7 @@ fun GlassOverlay(
     amount: () -> Float = { 0.5f },
     tint: () -> Color = { Color(GlassTint.BRONZE.argb) },
     shift: () -> IntOffset = { IntOffset.Zero },
+    digitColor: Color = Color.White,
 ) {
     when (effect) {
         VisualEffect.FOG, VisualEffect.DIRTY, VisualEffect.CRACKED -> Spacer(
@@ -183,6 +186,7 @@ fun GlassOverlay(
                 ))
             }
         )
+        VisualEffect.RAIN -> RainGlass(modifier, amount, digitColor)
         else -> Unit
     }
 }

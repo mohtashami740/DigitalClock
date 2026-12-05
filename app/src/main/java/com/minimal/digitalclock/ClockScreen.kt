@@ -301,6 +301,7 @@ fun ClockScreen(
             effect, Modifier.fillMaxSize(),
             amount = { settings.effectAmount },
             tint = { Color(settings.glassTint.argb) },
+            digitColor = fg,
             shift = { IntOffset(-drift.x / 2, -drift.y / 2) },
         )
 

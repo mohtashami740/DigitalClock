@@ -563,6 +563,33 @@ class ScreenshotTest {
         shot("screensaver_forced_landscape")
     }
 
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun rainAnimation() {
+        val s = settings { visualEffect = VisualEffect.RAIN; clockStyle = ClockStyle.SEGMENT_LED; foreground = 0xFF46CDFF.toInt() }
+        rule.setContent { ClockScreen(s, {}) }
+        repeat(4) { rule.mainClock.advanceTimeBy(1_000) } // let the drops get going
+        for (i in 0 until 36) {
+            rule.mainClock.advanceTimeBy(100)
+            shot("rain_f%02d".format(i))
+        }
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun rainModernLight() {
+        val s = settings { visualEffect = VisualEffect.RAIN; effectAmount = 0f; foreground = 0xFFFFB74D.toInt() }
+        rule.setContent { ClockScreen(s, {}) }
+        repeat(5) { rule.mainClock.advanceTimeBy(1_000) }
+        shot("rain_light")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun rainModernHeavy() {
+        val s = settings { visualEffect = VisualEffect.RAIN; effectAmount = 1f; foreground = 0xFFFFFFFF.toInt() }
+        rule.setContent { ClockScreen(s, {}) }
+        repeat(5) { rule.mainClock.advanceTimeBy(1_000) } // let the rain run, in steps like real time
+        shot("rain_heavy")
+    }
+
     @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")
     fun aboutScreen() {
         rule.mainClock.autoAdvance = false

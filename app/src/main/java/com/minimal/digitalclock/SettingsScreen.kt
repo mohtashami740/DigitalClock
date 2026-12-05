@@ -325,6 +325,7 @@ internal fun Preview(settings: ClockSettings) {
             settings.visualEffect, Modifier.matchParentSize(),
             amount = { settings.effectAmount },
             tint = { Color(settings.glassTint.argb) },
+            digitColor = fg,
         )
     }
 }
