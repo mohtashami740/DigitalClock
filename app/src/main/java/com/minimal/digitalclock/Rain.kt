@@ -60,6 +60,7 @@ fun RainGlass(modifier: Modifier, amount: () -> Float, digitColor: Color) {
             .onSizeChanged { sim.resize(it.toSize()) }
             // Still drops: drawn once into an image (redone only if the size or colour changes).
             .drawWithCache {
+                sim.stillVersion // read: rebuild the image when drops land, merge or are swallowed
                 val image = sim.stillDropsImage(this, digitColor)
                 onDrawBehind { if (image != null) drawImage(image, alpha = rainAlpha(amount())) }
             }
@@ -74,7 +75,7 @@ const val RAIN_FRAME_MS = 25L
 private fun rainAlpha(amount: Float) = 0.4f + 0.6f * amount.coerceIn(0f, 1f)
 
 /** An uneven, rounded outline: radius factors around the centre, smoothed so the edge stays soft. */
-private class Blob(rnd: Random, irregularity: Float) {
+internal class Blob(rnd: Random, irregularity: Float) {
     val k: FloatArray = run {
         val n = 14
         var r = FloatArray(n) { 1f + (rnd.nextFloat() * 2 - 1) * irregularity }
@@ -118,25 +119,63 @@ private class Drop(
     val trail = ArrayDeque<Offset>() // recent positions, newest last
 }
 
-private class StillDrop(val x: Float, val y: Float, val r: Float, val blob: Blob)
+/** A drop resting on the glass. Position is relative to the size (0..1), [r] relative to the shorter side. */
+internal class StillDrop(val x: Float, val y: Float, val r: Float, val blob: Blob)
+
+/** Radius of one drop holding the water of two (areas add up, as volumes roughly do for flat drops). */
+internal fun mergedRadius(r1: Float, r2: Float) = kotlin.math.sqrt(r1 * r1 + r2 * r2)
+
+/** Largest a drop can grow (relative to the shorter side): beyond this it would simply run away. */
+internal const val MAX_DROP_RADIUS = 0.05f
+
+/** Drops touch when their (slightly irregular) outlines meet; a small margin keeps them visibly apart. */
+private fun touching(dx: Float, dy: Float, r1: Float, r2: Float) = dx * dx + dy * dy < (1.15f * (r1 + r2)).let { it * it }
 
 internal class RainSim(private val rnd: Random) {
     private var size = Size.Zero
     private val drops = mutableListOf<Drop>()
-    private var still = emptyList<StillDrop>()
+    internal val still = mutableListOf<StillDrop>()
     private var time = 0f
+    private var landing = 0f       // new small drops waiting to land on the glass
+    private var stillChanged = false
+    private var lastRebuild = 0f
     private val unit get() = min(size.width, size.height)
+
+    /** Changes when the still drops change, so their cached image is redrawn (at most a few times a second). */
+    var stillVersion by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
 
     fun resize(s: Size) {
         if (s == size || s.minDimension <= 0f) return
         size = s
         drops.clear()
-        // Still drops all over the glass, mostly small, a few large (positions relative to the size).
-        still = List(240) {
+        still.clear()
+        // Still drops all over the glass, mostly small, a few large; any that touch merge.
+        repeat(340) {
             val big = rnd.nextFloat() < 0.12f
-            val r = if (big) 0.011f + rnd.nextFloat() * 0.024f else 0.002f + rnd.nextFloat().let { it * it } * 0.009f
-            StillDrop(rnd.nextFloat(), rnd.nextFloat(), r, Blob(rnd, if (big) 0.38f else 0.22f))
+            val r = if (big) 0.011f + rnd.nextFloat() * 0.024f else 0.003f + rnd.nextFloat().let { it * it } * 0.009f
+            addStill(rnd.nextFloat(), rnd.nextFloat(), r)
         }
+        stillVersion++
+    }
+
+    /**
+     * Puts a drop on the glass. If it touches drops already there, they all pull together into one
+     * bigger drop at their common centre (weighted by water), which may in turn touch others.
+     */
+    internal fun addStill(x: Float, y: Float, r: Float) {
+        var cx = x; var cy = y; var cr = r
+        while (true) {
+            val hit = still.firstOrNull { o ->
+                touching((o.x - cx) * size.width, (o.y - cy) * size.height, o.r * unit, cr * unit)
+            } ?: break
+            still.remove(hit)
+            val w1 = cr * cr; val w2 = hit.r * hit.r
+            cx = (cx * w1 + hit.x * w2) / (w1 + w2)
+            cy = (cy * w1 + hit.y * w2) / (w1 + w2)
+            cr = min(MAX_DROP_RADIUS, mergedRadius(cr, hit.r))
+        }
+        still += StillDrop(cx, cy, cr, Blob(rnd, if (cr > 0.011f) 0.38f else 0.22f))
     }
 
     private fun newDrop(anywhere: Boolean): Drop {
@@ -176,10 +215,60 @@ internal class RainSim(private val rnd: Random) {
             if (d.speed > 0f) {
                 d.trail.addLast(Offset(d.x, d.y))
                 while (d.trail.size > 14) d.trail.removeFirst()
+                absorbStill(d)
             }
             if (d.y - d.r > size.height) drops[i] = newDrop(anywhere = false)
         }
+        mergeSliding()
+        // New small drops keep landing on the glass (more in heavier rain); they merge where they touch.
+        landing += dt * (30f + 50f * amount.coerceIn(0f, 1f))
+        while (landing >= 1f) {
+            landing -= 1f
+            if (still.size < 420) {
+                // Mostly small drops, now and then a bigger one.
+                val r = if (rnd.nextFloat() < 0.12f) 0.008f + rnd.nextFloat() * 0.010f
+                else 0.003f + rnd.nextFloat().let { it * it } * 0.008f
+                addStill(rnd.nextFloat(), rnd.nextFloat(), r)
+                stillChanged = true
+            }
+        }
+        if (stillChanged && time - lastRebuild > 0.25f) {
+            stillChanged = false; lastRebuild = time; stillVersion++
+        }
     }
+
+    /** A running drop swallows the still drops it touches and grows, leaving a clear path behind. */
+    private fun absorbStill(d: Drop) {
+        val it = still.iterator()
+        while (it.hasNext()) {
+            val s = it.next()
+            // Only when the outlines really touch (no safety margin here, or drops would sweep too wide).
+            val dx = s.x * size.width - d.x; val dy = s.y * size.height - d.y; val reach = s.r * unit + d.r
+            if (dx * dx + dy * dy < reach * reach) {
+                it.remove()
+                d.r = min(MAX_DROP_RADIUS * unit, mergedRadius(d.r, s.r * unit))
+                stillChanged = true
+            }
+        }
+    }
+
+    /** Two sliding drops that meet become one: the lower one takes the water, a new drop starts at the top. */
+    private fun mergeSliding() {
+        for (i in drops.indices) for (j in i + 1 until drops.size) {
+            val a = drops[i]; val b = drops[j]
+            if (!touching(a.x - b.x, a.y - b.y, a.r, b.r)) continue
+            val (keep, gone) = if (a.y >= b.y) a to b else b to a
+            keep.r = min(MAX_DROP_RADIUS * unit, mergedRadius(keep.r, gone.r))
+            keep.stuckFor = 0f // the extra weight sets it going
+            drops[if (gone === a) i else j] = newDrop(anywhere = false)
+        }
+    }
+
+    /** For tests: the sliding drops as (x, y, radius) in pixels. */
+    internal fun slidingDrops() = drops.map { Triple(it.x, it.y, it.r) }
+
+    /** For tests: the shorter side in pixels. */
+    internal fun unitPx() = unit
 
     /** The still drops as one image, drawn at full strength (the amount fades it when drawn). */
     fun stillDropsImage(density: androidx.compose.ui.unit.Density, tint: Color): ImageBitmap? {
