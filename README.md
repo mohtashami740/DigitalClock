@@ -31,6 +31,41 @@ On the release page, tap the `.apk` file under **Assets**, open it on your phone
 ### Visual effects
 <img src="screenshots/effects.png" width="100%" alt="Visual effects: none, halo, diffusion, foggy glass, dirty glass, cracked glass, tinted glass, reflective glass">
 
+### Rainy glass
+The clock seen through a rain-covered window, animated:
+
+<img src="screenshots/rainy_glass.gif" width="100%" alt="Rainy glass: drops sliding down the glass in front of a 7-segment LED clock">
+
+<img src="screenshots/rainy_glass_stills.png" width="100%" alt="Left: drops near the digits take their colour. Right: after a longer shower, bent trails and traces of big drops">
+
+<sub>Left: drops near the digits take on their colour. Right: after a longer shower, with bent trails and the traces of big drops.</sub>
+
+#### How the rain is simulated
+The rain is a small physics simulation (`Rain.kt`), not a video, so it never repeats:
+
+- **Drops on glass flatten out.** Each drop has its own uneven, rounded outline, slightly squashed and
+  turned, so no two look alike. It darkens the glass behind it, gathers light in its lower part and
+  has a thin bright rim and a highlight near the top.
+- **Two kinds of drops.** Still drops sit on the glass; new ones keep landing (more in heavy rain).
+  Larger drops slide down in stops and starts: they hang for a moment, then run, wandering a little
+  sideways. A running drop gets heavier at the bottom, and bigger drops run faster.
+- **Touching drops merge, keeping their water.** Drops never overlap: when two touch, or land very close,
+  they pull together into one at their common centre. A drop on glass is a spherical cap, so its
+  volume grows with the cube of its size, and the merged size is ∛(r₁³ + r₂³). Two equal drops make
+  one about 1.26× as wide, and a big drop barely grows from a small one.
+- **Running drops collect water.** A sliding drop swallows the still drops in its path, grows, speeds
+  up and moves towards each drop it takes in, so its path bends and zigzags. It leaves a clear wet
+  trail, and big drops leave a line of tiny drops behind.
+- **The clock shines through.** The clock tells the rain layer where its digits are; drops on and near
+  them take on the digit colour, as if refracting their light. It follows the clock as it drifts for
+  burn-in protection.
+- **Light on the battery.** The still drops live in one image that is updated piece by piece (a
+  swallowed drop is erased, a new one painted in); only the sliding drops are redrawn, about 30 times
+  a second. Nothing runs while the screen is off.
+
+The **Amount** slider sets the rain from a light drizzle to heavy rain. Automated tests check that drops
+never overlap, that merging keeps the water, and that no drop grows past a size limit.
+
 ## Features
 - Full-screen (immersive) display; the digits scale to fill the screen.
 - Four digit styles: modern thin font, or italic 7-segment in thin, thick or glowing LED style (with optional faint unlit segments).
