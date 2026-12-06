@@ -47,7 +47,8 @@ The rain is a small physics simulation (`Rain.kt`), not a video, so it never rep
   turned, so no two look alike. It darkens the glass behind it, gathers light in its lower part and
   has a thin bright rim and a highlight near the top.
 - **Size decides motion.** Every drop follows one rule: small drops stay put; above a certain size a
-  drop starts to run, sooner and faster the bigger it is, with fewer pauses. New drops keep landing
+  drop starts to run, sooner and faster the bigger it is. Now and then it catches on the glass and
+  slows down for a moment, gently rather than stopping dead. New drops keep landing
   (more in heavy rain); when the glass is covered they land on drops already there, so drops grow
   and runners keep forming on the glass itself. Drops are kept small, as little drops look most real.
 - **Touching drops merge, keeping their water.** Drops never overlap: when two touch, or land very close,
@@ -57,9 +58,9 @@ The rain is a small physics simulation (`Rain.kt`), not a video, so it never rep
 - **Running drops collect water and shed it.** A running drop swallows the drops in its path and moves
   towards each one it takes in, so its path bends and zigzags, leaving a clear wet trail. Now and then
   it sheds a droplet, losing exactly that water; most droplets stay, a bigger one may run by itself.
-- **Drops are lenses.** The clock is recorded each time it is drawn, and every drop over it shows that
-  recording shrunk and turned upside down, as a real drop shows the light behind it. Nearby drops
-  also take on the digit colour. It follows the clock as it drifts for burn-in protection.
+- **Drops are lenses.** Each time the clock changes, it is turned into one small, upside-down image;
+  every drop over the clock shows the piece of that image behind it, as a real drop shows the light
+  behind it. Nearby drops also take on the digit colour. It follows the clock as it drifts for burn-in protection.
 - **Light on the battery.** Resting drops away from the clock live in one image that is updated piece
   by piece (a swallowed drop is erased, a new one painted in); only running drops and drops over the
   clock are redrawn, about 30 times a second. Nothing runs while the screen is off.
