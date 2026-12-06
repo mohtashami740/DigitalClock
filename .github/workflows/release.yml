@@ -73,7 +73,14 @@ jobs:
 
       - name: Run the tests
         if: steps.version.outputs.new == 'true'
-        run: ./gradlew testDebugUnitTest -PskipScreenshots --no-daemon
+        run: |
+          ./gradlew testDebugUnitTest -PskipScreenshots --no-daemon || {
+            echo "::group::Why the tests failed"
+            ls -la app/build/robolectric-deps || true
+            grep -h -A4 "<failure" app/build/test-results/testDebugUnitTest/*.xml | head -40 || true
+            echo "::endgroup::"
+            exit 1
+          }
 
       - name: Build and sign the APK
         if: steps.version.outputs.new == 'true'
