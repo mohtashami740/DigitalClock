@@ -126,6 +126,8 @@ fun GlassOverlay(
     digitColor: Color = Color.White,
     /** Where the clock is, for effects whose look depends on it (rain picks up the digit colour). */
     lightRect: () -> androidx.compose.ui.geometry.Rect? = { null },
+    /** The clock's drawing, for effects that show it (rain drops act as lenses). */
+    lens: ClockSnapshot? = null,
 ) {
     when (effect) {
         VisualEffect.FOG, VisualEffect.DIRTY, VisualEffect.CRACKED -> Spacer(
@@ -188,7 +190,7 @@ fun GlassOverlay(
                 ))
             }
         )
-        VisualEffect.RAIN -> RainGlass(modifier, amount, digitColor, lightRect)
+        VisualEffect.RAIN -> RainGlass(modifier, amount, digitColor, lightRect, lens)
         else -> Unit
     }
 }

@@ -34,6 +34,35 @@ class RainTest {
     }
 
     @Test
+    fun sheddingKeepsTheWater() {
+        val r = 2f; val s = 1f
+        val left = shedRadius(r, s)
+        assertEquals(r, mergedRadius(left, s), 1e-4f) // runner + droplet hold exactly the water of the runner before
+        assertTrue(left < r)
+    }
+
+    @Test
+    fun biggerDropsMoveSoonerAndFaster() {
+        // Small drops never start on their own.
+        assertEquals(0f, startChance(MOVE_RADIUS * 0.9f))
+        assertEquals(0f, startChance(0.004f))
+        // Above the threshold, bigger means more likely to start, and faster.
+        assertTrue(startChance(MOVE_RADIUS * 1.2f) > 0f)
+        assertTrue(startChance(MOVE_RADIUS * 1.8f) > startChance(MOVE_RADIUS * 1.2f))
+        assertTrue(runSpeed(MOVE_RADIUS * 2f) > runSpeed(MOVE_RADIUS))
+        assertTrue(MAX_DROP_RADIUS < 0.03f) // drops are kept small: little drops look most real
+    }
+
+    @Test
+    fun runnersKeepFormingAndNoDropGrowsTooBig() {
+        val sim = sim()
+        repeat(1600) { sim.step(0.025f, amount = 0.8f) } // 40 seconds
+        assertTrue("drops should keep running after a long shower", sim.slidingDrops().isNotEmpty())
+        val u = sim.unitPx()
+        assertTrue(sim.slidingDrops().all { it.third <= MAX_DROP_RADIUS * u + 0.01f })
+    }
+
+    @Test
     fun stillDropsNeverOverlap() {
         assertNoStillOverlap(sim())
     }

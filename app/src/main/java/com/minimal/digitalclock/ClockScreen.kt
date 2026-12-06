@@ -33,6 +33,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.draw
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -180,6 +184,7 @@ fun ClockScreen(
             )
         }
         var clockRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+        val clockSnapshot = remember { ClockSnapshot() }
         val drift by animateIntOffsetAsState(target, tween(3000), label = "drift")
 
         val hourPattern = if (settings.use24Hour) "HH" else "h"
@@ -190,7 +195,19 @@ fun ClockScreen(
 
         Column(
             // Report where the clock is (before the drift offset; the drift is added below).
-            Modifier.align(Alignment.Center).onGloballyPositioned { clockRect = it.boundsInParent() }.offset { drift },
+            Modifier.align(Alignment.Center).onGloballyPositioned { clockRect = it.boundsInParent() }.offset { drift }
+                // With rain, record the clock's drawing so drops can show it upside down (lens).
+                .then(if (effect == VisualEffect.RAIN) Modifier.drawWithContent {
+                    // Draw the clock once into a Picture, keep it for the drops, and show it.
+                    val pic = android.graphics.Picture()
+                    val w = size.width.toInt().coerceAtLeast(1); val h = size.height.toInt().coerceAtLeast(1)
+                    draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(pic.beginRecording(w, h)), size) {
+                        this@drawWithContent.drawContent()
+                    }
+                    pic.endRecording()
+                    clockSnapshot.picture = pic
+                    drawIntoCanvas { it.nativeCanvas.drawPicture(pic) }
+                } else Modifier),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val big = digitStyle(digitSize, fg)
@@ -307,6 +324,7 @@ fun ClockScreen(
             tint = { Color(settings.glassTint.argb) },
             digitColor = fg,
             lightRect = { clockRect?.translate(drift.x.toFloat(), drift.y.toFloat()) },
+            lens = if (effect == VisualEffect.RAIN) clockSnapshot else null,
             shift = { IntOffset(-drift.x / 2, -drift.y / 2) },
         )
 
