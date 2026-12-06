@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.lerp
@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.toSize
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -93,6 +94,33 @@ private fun rainAlpha(amount: Float) = 0.4f + 0.6f * amount.coerceIn(0f, 1f)
  */
 class ClockSnapshot {
     @Volatile var picture: android.graphics.Picture? = null
+
+    private var lensOf: android.graphics.Picture? = null
+    private var lensBitmap: android.graphics.Bitmap? = null
+    private var lensImage: androidx.compose.ui.graphics.ImageBitmap? = null
+
+    /**
+     * The clock shrunk by [scale] and turned upside down, drawn once per new recording (about once a
+     * second) so that every drop only copies a piece of it instead of drawing the whole clock again.
+     */
+    fun lensImage(scale: Float): androidx.compose.ui.graphics.ImageBitmap? {
+        val pic = picture ?: return null
+        if (pic === lensOf) return lensImage
+        val w = max(1, ceil(pic.width * scale).toInt()); val h = max(1, ceil(pic.height * scale).toInt())
+        val bmp = lensBitmap?.takeIf { it.width == w && it.height == h }
+            ?: android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also {
+                lensBitmap = it; lensImage = it.asImageBitmap()
+            }
+        bmp.eraseColor(0)
+        android.graphics.Canvas(bmp).apply {
+            translate(pic.width * scale, pic.height * scale)
+            scale(-scale, -scale)
+            drawPicture(pic)
+        }
+        bmp.prepareToDraw()
+        lensOf = pic
+        return lensImage
+    }
 }
 
 /** An uneven, rounded outline: radius factors around the centre, lightly smoothed so the edge stays soft. */
@@ -176,6 +204,9 @@ internal const val RAIN_SPEED = 0.25f
  * Chance per second that a resting drop of relative radius [r] starts to run: zero below
  * [MOVE_RADIUS], then rising quickly with size.
  */
+/** Below this speed (shorter sides per second) a drop counts as standing still. */
+internal const val REST_SPEED = 0.002f
+
 internal fun startChance(r: Float): Float {
     if (r < MOVE_RADIUS) return 0f
     val over = (r - MOVE_RADIUS) / MOVE_RADIUS
@@ -274,16 +305,21 @@ internal class RainSim(private val rnd: Random) {
         while (iter.hasNext()) {
             val d = iter.next()
             val rel = d.r / unit
-            if (d.stuckFor > 0f) {
-                d.stuckFor -= dt
-                d.speed = 0f
-            } else {
-                // Bigger drops run faster; smaller ones catch and pause more often, and for longer.
-                val top = unit * runSpeed(rel)
-                d.speed = min(top, d.speed + top * 2f * dt)
-                val pauseChance = (1.2f - (rel / MOVE_RADIUS - 1f) * 0.9f).coerceIn(0.1f, 1.2f)
-                if (rnd.nextFloat() < dt * pauseChance) {
-                    d.stuckFor = (0.3f + rnd.nextFloat() * 1.6f) * (MOVE_RADIUS / rel).coerceIn(0.4f, 1.5f)
+            // Bigger drops run faster. Now and then a drop catches on the glass and slows down for a
+            // moment (small ones more often, and more), easing off and on rather than stopping dead.
+            // A drop that has shed too much to keep going slows to rest.
+            val top = unit * runSpeed(rel)
+            val target = when {
+                d.stuckFor <= 0f -> top
+                rel < MOVE_RADIUS * 0.8f -> 0f
+                else -> top * (0.12f + 0.5f * ((rel - MOVE_RADIUS) / MOVE_RADIUS).coerceIn(0f, 1f))
+            }
+            d.speed += (target - d.speed) * min(1f, (if (target < d.speed) 5f else 2.5f) * dt)
+            if (d.stuckFor > 0f) d.stuckFor -= dt
+            else {
+                val catchChance = (0.6f - (rel / MOVE_RADIUS - 1f) * 0.45f).coerceIn(0.05f, 0.6f)
+                if (rnd.nextFloat() < dt * catchChance) {
+                    d.stuckFor = (0.25f + rnd.nextFloat() * 0.8f) * (MOVE_RADIUS / rel).coerceIn(0.4f, 1.5f)
                 }
             }
             d.y += d.speed * dt
@@ -292,7 +328,7 @@ internal class RainSim(private val rnd: Random) {
             val moving = min(1f, d.speed / (unit * RAIN_SPEED) * 3f)
             d.x += (sin(time * 2.3f * RAIN_SPEED + d.phase) * unit * 0.05f * RAIN_SPEED * moving + d.vx * moving) * dt
             d.vx *= kotlin.math.exp(-1.5f * dt)
-            if (d.speed > 0f) {
+            if (d.speed > unit * REST_SPEED) {
                 d.trail.addLast(Offset(d.x, d.y))
                 val keep = ((14 + rel * 1100) / RAIN_SPEED).toInt().coerceAtMost(140)
                 while (d.trail.size > keep) d.trail.removeFirst()
@@ -301,7 +337,7 @@ internal class RainSim(private val rnd: Random) {
             absorbStill(d)
             when {
                 d.y - d.r > size.height -> iter.remove() // ran off the bottom
-                d.r / unit < MOVE_RADIUS * 0.8f && d.speed == 0f -> {
+                d.r / unit < MOVE_RADIUS * 0.8f && d.speed < unit * REST_SPEED -> {
                     // Shed so much it is small again: it comes to rest on the glass.
                     iter.remove()
                     addStill(d.x / size.width, d.y / size.height, d.r / unit)
@@ -516,12 +552,14 @@ internal class RainSim(private val rnd: Random) {
         drawPath(outline, Color.Black.copy(alpha = (if (showLens) 0.30f else 0.40f - 0.15f * glow) * a))
         if (showLens) {
             // The lens: everything behind the drop, shrunk and turned upside down around its centre.
-            clipPath(outline) {
-                withTransform({
-                    translate(c.x, c.y)
-                    scale(-LENS_SCALE, -LENS_SCALE, Offset.Zero)
-                    translate(-c.x + light!!.left, -c.y + light.top)
-                }) { lens!!.picture?.let { pic -> drawIntoCanvas { it.nativeCanvas.drawPicture(pic) } } }
+            // Each drop shows the part of the shrunk, upside-down clock image that lies behind it.
+            val img = lens!!.lensImage(LENS_SCALE)
+            if (img != null) clipPath(outline) {
+                val s = LENS_SCALE
+                drawImage(img, Offset(
+                    c.x * (1 + s) - s * light!!.left - img.width,
+                    c.y * (1 + s) - s * light.top - img.height,
+                ))
             }
         }
         drawPath(
