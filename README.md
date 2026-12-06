@@ -46,25 +46,27 @@ The rain is a small physics simulation (`Rain.kt`), not a video, so it never rep
 - **Drops on glass flatten out.** Each drop has its own uneven, rounded outline, slightly squashed and
   turned, so no two look alike. It darkens the glass behind it, gathers light in its lower part and
   has a thin bright rim and a highlight near the top.
-- **Two kinds of drops.** Still drops sit on the glass; new ones keep landing (more in heavy rain).
-  Larger drops slide down in stops and starts: they hang for a moment, then run, wandering a little
-  sideways. A running drop gets heavier at the bottom, and bigger drops run faster.
+- **Size decides motion.** Every drop follows one rule: small drops stay put; above a certain size a
+  drop starts to run, sooner and faster the bigger it is, with fewer pauses. New drops keep landing
+  (more in heavy rain); when the glass is covered they land on drops already there, so drops grow
+  and runners keep forming on the glass itself. Drops are kept small, as little drops look most real.
 - **Touching drops merge, keeping their water.** Drops never overlap: when two touch, or land very close,
   they pull together into one at their common centre. A drop on glass is a spherical cap, so its
   volume grows with the cube of its size, and the merged size is ∛(r₁³ + r₂³). Two equal drops make
   one about 1.26× as wide, and a big drop barely grows from a small one.
-- **Running drops collect water.** A sliding drop swallows the still drops in its path, grows, speeds
-  up and moves towards each drop it takes in, so its path bends and zigzags. It leaves a clear wet
-  trail, and big drops leave a line of tiny drops behind.
-- **The clock shines through.** The clock tells the rain layer where its digits are; drops on and near
-  them take on the digit colour, as if refracting their light. It follows the clock as it drifts for
-  burn-in protection.
-- **Light on the battery.** The still drops live in one image that is updated piece by piece (a
-  swallowed drop is erased, a new one painted in); only the sliding drops are redrawn, about 30 times
-  a second. Nothing runs while the screen is off.
+- **Running drops collect water and shed it.** A running drop swallows the drops in its path and moves
+  towards each one it takes in, so its path bends and zigzags, leaving a clear wet trail. Now and then
+  it sheds a droplet, losing exactly that water; most droplets stay, a bigger one may run by itself.
+- **Drops are lenses.** The clock is recorded each time it is drawn, and every drop over it shows that
+  recording shrunk and turned upside down, as a real drop shows the light behind it. Nearby drops
+  also take on the digit colour. It follows the clock as it drifts for burn-in protection.
+- **Light on the battery.** Resting drops away from the clock live in one image that is updated piece
+  by piece (a swallowed drop is erased, a new one painted in); only running drops and drops over the
+  clock are redrawn, about 30 times a second. Nothing runs while the screen is off.
 
 The **Amount** slider sets the rain from a light drizzle to heavy rain. Automated tests check that drops
-never overlap, that merging keeps the water, and that no drop grows past a size limit.
+never overlap, that merging and shedding keep the water, that size decides motion, and that runners
+keep forming.
 
 ## Features
 - Full-screen (immersive) display; the digits scale to fill the screen.
