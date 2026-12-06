@@ -214,7 +214,7 @@ internal fun startChance(r: Float): Float {
 }
 
 /** Top speed (in shorter sides per second) of a running drop of relative radius [r]: bigger is faster. */
-internal fun runSpeed(r: Float): Float = (0.06f + (r / MOVE_RADIUS).let { it * it } * 0.18f) * RAIN_SPEED * 4f
+internal fun runSpeed(r: Float): Float = (0.06f + (r / MOVE_RADIUS).let { it * it } * 0.18f) * RAIN_SPEED * 2.4f
 
 internal class RainSim(private val rnd: Random) {
     private var size = Size.Zero
