@@ -83,13 +83,15 @@ dependencies {
 }
 
 // Robolectric's own downloader can't use the build proxy; let Gradle fetch the runtime jar instead.
-val robolectricRuntime: Configuration by configurations.creating
+// Two versions of the same artifact: each needs its own configuration, or Gradle keeps only the newer one.
+val robolectricRuntime14: Configuration by configurations.creating
+val robolectricRuntime15: Configuration by configurations.creating
 dependencies {
-    robolectricRuntime("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
-    robolectricRuntime("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
+    robolectricRuntime14("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectricRuntime15("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
 }
 val copyRobolectricRuntime by tasks.registering(Copy::class) {
-    from(robolectricRuntime)
+    from(robolectricRuntime14, robolectricRuntime15)
     into(layout.buildDirectory.dir("robolectric-deps"))
 }
 tasks.withType<Test>().configureEach {
