@@ -2,11 +2,11 @@
 
 # Digital Clock
 
-A minimal, full-screen digital clock for Android (8.0+) that keeps the screen on.
+A minimal, full-screen digital clock for Android (7.0+) that keeps the screen on.
 
 ## Download
 
-**[⬇ Download the latest APK](https://github.com/mohtashami740/DigitalClock/releases/latest)** (Android 8.0 or newer)
+**[⬇ Download the latest APK](https://github.com/mohtashami740/DigitalClock/releases/latest)** (Android 7.0 or newer)
 
 On the release page, tap the `.apk` file under **Assets**, open it on your phone and allow
 "Install unknown apps" when asked. New versions install over old ones and keep your settings.

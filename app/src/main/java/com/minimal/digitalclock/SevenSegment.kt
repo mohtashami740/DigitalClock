@@ -192,7 +192,7 @@ private fun DrawScope.fill(path: Path, color: Color, blurPx: Float) {
             this.color = color.toArgb()
             maskFilter = android.graphics.BlurMaskFilter(blurPx, android.graphics.BlurMaskFilter.Blur.NORMAL)
         }
-        canvas.nativeCanvas.drawPath(path.asAndroidPath(), paint)
+        canvas.nativeCanvas.drawBlurredPaths(listOf(path.asAndroidPath()), paint, blurPx)
     }
 }
 
@@ -226,8 +226,9 @@ private fun DrawScope.drawLed(lit: List<Seg>, unlit: List<Seg>, color: Color, un
         // Light spilling into the panel around the digits.
         val wide = paint(t * 3.2f).apply { this.color = color.withAlpha(0.20f).toArgb() }
         val near = paint(t * 1.4f).apply { this.color = color.withAlpha(0.45f).toArgb() }
-        lit.forEach { canvas.drawPath(it.path.asAndroidPath(), wide) }
-        lit.forEach { canvas.drawPath(it.path.asAndroidPath(), near) }
+        val litPaths = lit.map { it.path.asAndroidPath() }
+        canvas.drawBlurredPaths(litPaths, wide, t * 3.2f)
+        canvas.drawBlurredPaths(litPaths, near, t * 1.4f)
         // Unlit segments, sharp and faint.
         if (unlitAlpha > 0f) {
             val ghost = paint(0f).apply { this.color = color.withAlpha(unlitAlpha).toArgb() }
@@ -246,10 +247,11 @@ private fun DrawScope.drawLed(lit: List<Seg>, unlit: List<Seg>, color: Color, un
                 intArrayOf(ends, color.toArgb(), ends), floatArrayOf(0f, 0.5f, 1f),
                 android.graphics.Shader.TileMode.CLAMP,
             )
-            val body = paint(t * (if (along) 0.10f else 0.22f)).apply {
+            val bodyBlur = t * (if (along) 0.10f else 0.22f)
+            val body = paint(bodyBlur).apply {
                 shader = android.graphics.ComposeShader(gradient, grain, android.graphics.PorterDuff.Mode.DST_IN)
             }
-            canvas.drawPath(seg.path.asAndroidPath(), body)
+            canvas.drawBlurredPaths(listOf(seg.path.asAndroidPath()), body, bodyBlur)
             // Over-driven, slightly whitened centre.
             val core = paint(t * 0.35f).apply {
                 shader = android.graphics.LinearGradient(
@@ -258,7 +260,7 @@ private fun DrawScope.drawLed(lit: List<Seg>, unlit: List<Seg>, color: Color, un
                     floatArrayOf(0.1f, 0.5f, 0.9f), android.graphics.Shader.TileMode.CLAMP,
                 )
             }
-            canvas.drawPath(seg.path.asAndroidPath(), core)
+            canvas.drawBlurredPaths(listOf(seg.path.asAndroidPath()), core, t * 0.35f)
         }
     }
 }

@@ -12,7 +12,7 @@ android {
 
     defaultConfig {
         applicationId = "com.minimal.digitalclock"
-        minSdk = 26
+        minSdk = 24 // Android 7
         targetSdk = 35
         // Bump both for every release: versionCode must always increase.
         versionCode = 18
@@ -55,6 +55,8 @@ android {
         }
     }
     compileOptions {
+        // java.time on Android 7 (built in only from Android 8): bundled, using the phone's own time zone data.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -67,6 +69,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
     implementation("androidx.core:core-ktx:1.15.0")

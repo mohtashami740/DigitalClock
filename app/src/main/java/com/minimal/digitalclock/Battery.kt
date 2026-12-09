@@ -75,7 +75,7 @@ fun BatteryGlyph(battery: BatteryState, color: Color, modifier: Modifier = Modif
                     this.color = color.toArgb()
                     maskFilter = android.graphics.BlurMaskFilter(blurPx, android.graphics.BlurMaskFilter.Blur.NORMAL)
                 }
-                c.nativeCanvas.drawRoundRect(0f, 0f, bodyW, h, h * 0.2f, h * 0.2f, paint)
+                c.nativeCanvas.drawBlurredRoundRect(0f, 0f, bodyW, h, h * 0.2f, h * 0.2f, paint, blurPx)
             }
             return@Canvas
         }

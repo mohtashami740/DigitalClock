@@ -2,6 +2,8 @@
 
 The app uses option C ("Retro LCD"). To regenerate the icon from the repository root:
     python3 tools/icon_gen.py xml C app/src/main/res
+Bitmap icons for Android 7 (older launchers can't use the vector adaptive icon):
+    python3 tools/icon_gen.py png C app/src/main/res
 Preview sheet of all options (needs Pillow, and a "current icon" PNG for comparison):
     python3 tools/icon_gen.py preview OUT_DIR CURRENT_ICON_PNG
 """
@@ -210,8 +212,23 @@ def write_xml(key, res):
     open(f'{res}/drawable/ic_launcher_monochrome.xml', 'w').write(mono)
 
 
+def write_png(name, res):
+    """Rounded-square bitmap icons (mipmap-*dpi/ic_launcher.webp) for launchers before Android 8."""
+    import os
+    from PIL import Image
+    for folder, px in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):
+        inner = round(px * 44 / 48)  # the usual 2 dp margin of a 48 dp legacy icon
+        icon = render(OPTIONS[name], inner, 'rounded')
+        out = Image.new('RGBA', (px, px)); off = (px - inner) // 2
+        out.paste(icon, (off, off), icon)
+        os.makedirs(f'{res}/mipmap-{folder}', exist_ok=True)
+        out.save(f'{res}/mipmap-{folder}/ic_launcher.webp', 'WEBP', lossless=True, quality=100, method=6)
+
+
 if __name__ == '__main__':
     if sys.argv[1] == 'preview':
         preview(sys.argv[2], sys.argv[3])
+    elif sys.argv[1] == 'png':
+        write_png(sys.argv[2], sys.argv[3])
     else:
         write_xml(sys.argv[2], sys.argv[3])

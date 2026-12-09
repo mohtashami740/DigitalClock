@@ -424,6 +424,33 @@ class ScreenshotTest {
         rule.setContent { ClockScreen(s, {}) }; shot("led_portrait")
     }
 
+    /** The same screens with the glow fallback of Android 7 and 8 (software blur), to compare by eye. */
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun softwareBlurLed() {
+        forceSoftwareBlur = true
+        try {
+            val s = settings { clockStyle = ClockStyle.SEGMENT_LED; foreground = 0xFF46CDFF.toInt(); showBattery = true; showLockState = true }
+            rule.setContent { ClockScreen(s, {}, battery = BatteryState(54, plugged = true)) }; shot("software_blur_led")
+        } finally { forceSoftwareBlur = false }
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun softwareBlurLedReference() {
+        val s = settings { clockStyle = ClockStyle.SEGMENT_LED; foreground = 0xFF46CDFF.toInt(); showBattery = true; showLockState = true }
+        rule.setContent { ClockScreen(s, {}, battery = BatteryState(54, plugged = true)) }; shot("software_blur_led_ref")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun softwareBlurThickRain() {
+        forceSoftwareBlur = true
+        try {
+            val s = settings { clockStyle = ClockStyle.SEGMENT_THICK; visualEffect = VisualEffect.RAIN; foreground = 0xFFFF8A65.toInt() }
+            rule.setContent { ClockScreen(s, {}) }
+            repeat(5) { rule.mainClock.advanceTimeBy(1_000) }
+            shot("software_blur_thick_rain")
+        } finally { forceSoftwareBlur = false }
+    }
+
     @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
     fun ledHalo() {
         val s = settings { clockStyle = ClockStyle.SEGMENT_LED; visualEffect = VisualEffect.HALO; foreground = 0xFF46CDFF.toInt() }

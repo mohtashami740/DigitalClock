@@ -77,7 +77,7 @@ fun LockGlyph(locked: Boolean, tint: Color, modifier: Modifier = Modifier, blurP
                     this.color = color.toArgb()
                     maskFilter = android.graphics.BlurMaskFilter(blurPx, android.graphics.BlurMaskFilter.Blur.NORMAL)
                 }
-                c.nativeCanvas.drawRoundRect(bodyLeft, bodyTop, bodyRight, h, h * 0.1f, h * 0.1f, paint)
+                c.nativeCanvas.drawBlurredRoundRect(bodyLeft, bodyTop, bodyRight, h, h * 0.1f, h * 0.1f, paint, blurPx)
             }
             return@Canvas
         }
