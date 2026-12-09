@@ -124,6 +124,12 @@ class ClockSnapshot {
 }
 
 /** An uneven, rounded outline: radius factors around the centre, lightly smoothed so the edge stays soft. */
+/**
+ * How strongly a drop of relative radius [r] is pulled into a pear shape (0..1): tiny drops stay
+ * round beads, the biggest ones hang with a pointed top.
+ */
+internal fun pearSag(r: Float): Float = ((r - 0.004f) / (MAX_DROP_RADIUS * 0.8f - 0.004f)).coerceIn(0f, 1f)
+
 internal class Blob(rnd: Random, irregularity: Float) {
     val k: FloatArray = run {
         val n = 14
@@ -135,18 +141,31 @@ internal class Blob(rnd: Random, irregularity: Float) {
     val turn = rnd.nextFloat() * 2 * PI.toFloat()
     val squash = 0.7f + rnd.nextFloat() * 0.4f
 
-    /** How far the outline reaches from the centre, as a multiple of the radius. */
-    val reach: Float = (k.max()) * max(1f, squash)
+    /** How far the outline reaches from the centre, as a multiple of the radius (pear shape included). */
+    val reach: Float = (k.max()) * max(1f, squash) * 1.15f
 
     /**
-     * Outline around [c] with radius [r]. [stretch] > 1 makes a running drop heavier at the bottom
-     * and slightly narrower on top.
+     * Outline around [c] with radius [r]. [sag] (0..1, from [pearSag]) is how much gravity pulls the
+     * drop into a pear: wider and heavier at the bottom, narrower and pointed at the top, as the glass
+     * holds it back. [stretch] > 1 makes a running drop longer still at the bottom.
      */
-    fun path(c: Offset, r: Float, stretch: Float = 1f): Path {
+    fun path(c: Offset, r: Float, stretch: Float = 1f, sag: Float = 0f): Path {
         val n = k.size
+        // Bigger drops hang longer instead of being squashed flat.
+        val sq = squash + (1.05f - squash) * sag
         val pts = List(n) { i ->
             val a = turn + i * 2 * PI.toFloat() / n
-            val dx = cos(a); val dy = sin(a) * squash
+            var dx = cos(a); var dy = sin(a)
+            if (dy < 0f) {
+                // Top: narrower, and drawn up into a rounded point.
+                dx *= 1f + 0.55f * sag * dy
+                dy *= 1f + 0.38f * sag * dy * dy
+            } else {
+                // Bottom: wider and fuller, slightly flattened underneath.
+                dx *= 1f + 0.22f * sag * dy
+                dy *= 1f - 0.06f * sag * dy
+            }
+            dy *= sq
             val down = max(0f, dy)  // 0 at the top half, up to 1 at the bottom
             val rr = r * k[i] * (1f + (stretch - 1f) * down * 1.4f)
             Offset(c.x + dx * rr * (1f - (stretch - 1f) * 0.25f), c.y + dy * rr)
@@ -538,7 +557,7 @@ internal class RainSim(private val rnd: Random) {
         blob: Blob, c: Offset, r: Float, stretch: Float, tint: Color, a: Float, glow: Float, halo: Boolean,
         lens: ClockSnapshot?, light: Rect?,
     ) {
-        val outline = blob.path(c, r, stretch)
+        val outline = blob.path(c, r, stretch, pearSag(r / unit))
         val b = outline.getBounds()
         val lit = lerp(Color.White, tint, 0.75f * glow)
         val showLens = lens?.picture != null && light != null && glow > 0f && r >= LENS_MIN_RADIUS * unit
