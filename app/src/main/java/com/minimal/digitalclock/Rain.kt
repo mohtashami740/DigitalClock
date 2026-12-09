@@ -125,10 +125,10 @@ class ClockSnapshot {
 
 /** An uneven, rounded outline: radius factors around the centre, lightly smoothed so the edge stays soft. */
 /**
- * How strongly a drop of relative radius [r] is pulled into a pear shape (0..1): tiny drops stay
- * round beads, the biggest ones hang with a pointed top.
+ * How strongly a drop of relative radius [r] is pulled into a pear shape (0..1): even the smallest
+ * droplets hang a little, and bigger ones more, up to a full pear with a pointed top.
  */
-internal fun pearSag(r: Float): Float = ((r - 0.004f) / (MAX_DROP_RADIUS * 0.8f - 0.004f)).coerceIn(0f, 1f)
+internal fun pearSag(r: Float): Float = (0.4f + 0.6f * (r - 0.003f) / (MAX_DROP_RADIUS * 0.6f - 0.003f)).coerceIn(0.4f, 1f)
 
 internal class Blob(rnd: Random, irregularity: Float) {
     val k: FloatArray = run {
@@ -142,7 +142,7 @@ internal class Blob(rnd: Random, irregularity: Float) {
     val squash = 0.7f + rnd.nextFloat() * 0.4f
 
     /** How far the outline reaches from the centre, as a multiple of the radius (pear shape included). */
-    val reach: Float = (k.max()) * max(1f, squash) * 1.15f
+    val reach: Float = (k.max()) * max(1f, squash) * 1.25f
 
     /**
      * Outline around [c] with radius [r]. [sag] (0..1, from [pearSag]) is how much gravity pulls the
@@ -158,11 +158,11 @@ internal class Blob(rnd: Random, irregularity: Float) {
             var dx = cos(a); var dy = sin(a)
             if (dy < 0f) {
                 // Top: narrower, and drawn up into a rounded point.
-                dx *= 1f + 0.55f * sag * dy
-                dy *= 1f + 0.38f * sag * dy * dy
+                dx *= 1f + 0.6f * sag * dy
+                dy *= 1f + 0.45f * sag * dy * dy
             } else {
                 // Bottom: wider and fuller, slightly flattened underneath.
-                dx *= 1f + 0.22f * sag * dy
+                dx *= 1f + 0.25f * sag * dy
                 dy *= 1f - 0.06f * sag * dy
             }
             dy *= sq
