@@ -43,9 +43,10 @@ The clock seen through a rain-covered window, animated:
 #### How the rain is simulated
 The rain is a small physics simulation (`Rain.kt`), not a video, so it never repeats:
 
-- **Drops on glass flatten out.** Each drop has its own uneven, rounded outline, slightly squashed and
-  turned, so no two look alike. It darkens the glass behind it, gathers light in its lower part and
-  has a thin bright rim and a highlight near the top.
+- **Drops hang like pears.** Each drop has its own uneven, rounded outline, so no two look alike.
+  Gravity pulls it down while the glass holds it back, so it hangs as a pear: wider at the bottom
+  and pointed at the top, a little for small droplets and more for big drops. It darkens the glass
+  behind it, gathers light in its lower part and has a thin bright rim and a highlight near the top.
 - **Size decides motion.** Every drop follows one rule: small drops stay put; above a certain size a
   drop starts to run, sooner and faster the bigger it is. Now and then it catches on the glass and
   slows down for a moment, gently rather than stopping dead. New drops keep landing
