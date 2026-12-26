@@ -3,13 +3,18 @@
 # Push a branch (e.g. "binary-clock") and this runs all tests, including the screenshot tests,
 # then builds a release APK signed with the same key as the real releases, so it installs over the
 # app and keeps its settings. It is numbered one above the current release ("1.11.0-test.<run>").
-# The APK and the screenshots are kept as the run's artifacts for 14 days. Nothing is published.
+# The APK and the screenshots are kept as the run's artifacts for 14 days, and the APK alone is also
+# saved as the only commit of the "test-builds" branch (replaced by every run), so it can be fetched
+# with git. Nothing is published.
 name: Test build
 
 on:
   push:
-    branches-ignore: [main]
+    branches-ignore: [main, test-builds]
   workflow_dispatch:
+
+permissions:
+  contents: write # replace the test-builds branch
 
 concurrency:
   group: test-build-${{ github.ref }}
@@ -79,3 +84,14 @@ jobs:
           name: apk
           path: out/*.apk
           retention-days: 14
+
+      - name: Save the APK to the test-builds branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          git init -q -b test-builds
+          git add *.apk
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Test build ${{ steps.version.outputs.name }} from ${GITHUB_REF_NAME} (${GITHUB_SHA::7})"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" test-builds
