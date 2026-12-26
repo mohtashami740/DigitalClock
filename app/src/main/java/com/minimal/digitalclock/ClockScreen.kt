@@ -145,11 +145,14 @@ fun ClockScreen(
         val look = settings.clockStyle.segmentLook ?: SegmentLook.THIN
         val unlitAlpha = if (settings.showUnlitSegments) 0.08f else 0f
         val effect = settings.visualEffect
+        val binary = settings.clockStyle.isBinary
+        val binaryLabels = binary && settings.showBinaryDigits
+        val binaryColumns = if (settings.showSeconds) 6 else 4
 
         // Compute the biggest font size that fits, using a fixed "00" template so the size never
         // changes from one minute to the next. Text scales linearly, so measure once at 100sp.
         val measurer = rememberTextMeasurer()
-        val digitsSp: Float = remember(portrait, segments, showSide, showFooter, footerLines, availW, availH) {
+        val digitsSp: Float = remember(portrait, segments, showSide, showFooter, footerLines, availW, availH, binary, binaryLabels, binaryColumns, settings.use24Hour) {
             val ref = 100.sp
             val refPx = with(density) { ref.toPx() }
             val template = if (portrait) "00" else "00:00"
@@ -164,8 +167,19 @@ fun ClockScreen(
             val footerH = if (showFooter)
                 measurer.measure("Ag", digitStyle(ref * DATE_RATIO, fg, FontWeight.Light)).size.height * (0.8f + FOOTER_LINE_HEIGHT * footerLines)
             else 0f
-            val totalW = lineW + sideW
-            val totalH = line.height * (if (portrait) 2 else 1) + footerH
+            val totalW: Float
+            val totalH: Float
+            if (binary) {
+                // One block of dot columns in both orientations; AM/PM (12-hour) beside it.
+                val pitch = refPx * BINARY_PITCH
+                val amPmW = if (settings.use24Hour) 0f else
+                    measurer.measure("PM", digitStyle(ref * SIDE_RATIO, fg, FontWeight.Light)).size.width + pitch * 0.4f
+                totalW = binaryWidth(binaryColumns, pitch) + amPmW
+                totalH = binaryHeight(pitch, binaryLabels) + footerH
+            } else {
+                totalW = lineW + sideW
+                totalH = line.height * (if (portrait) 2 else 1) + footerH
+            }
             100f * min(availW / totalW, availH / totalH)
         }
         val digitSize = digitsSp.sp
@@ -264,7 +278,27 @@ fun ClockScreen(
                 }
             }
 
-            if (portrait) {
+            if (binary) {
+                val pitch = with(density) { digitSize.toPx() } * BINARY_PITCH
+                val labelStyle = digitStyle(with(density) { binaryLabelPx(pitch).toSp() }, fg.copy(alpha = fg.alpha * 0.85f), FontWeight.Light)
+                val digitsText = hours.padStart(2, '0') + minutes + if (settings.showSeconds) seconds else ""
+                Row(verticalAlignment = Alignment.Bottom) {
+                    EffectLayers(effect, settings.effectAmount) { glow, a ->
+                        BinaryDigits(
+                            digitsText, pitch, fg.copy(alpha = fg.alpha * a),
+                            unlitAlpha = if (settings.showUnlitSegments) 0.18f else 0f,
+                            blurPx = glow?.let { it.relRadius * blurRef(pitch * 1.6f) } ?: 0f,
+                            labelStyle = if (binaryLabels) labelStyle.forLayer(glow, a, blurRef(binaryLabelPx(pitch))) else null,
+                        )
+                    }
+                    if (!settings.use24Hour) {
+                        Spacer(Modifier.width(with(density) { (pitch * 0.4f).toDp() }))
+                        // Level with the bottom row of dots (above the digit labels, if shown).
+                        val lift = if (binaryLabels) binaryHeight(pitch, true) - binaryHeight(pitch, false) else 0f
+                        Box(Modifier.padding(bottom = with(density) { (lift + pitch * 0.1f).toDp() })) { EffectText(amPm, side) }
+                    }
+                }
+            } else if (portrait) {
                 DigitsLine(hours, sideVisible = false)
                 DigitsLine(minutes, sideVisible = true)
             } else {

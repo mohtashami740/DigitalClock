@@ -1,0 +1,80 @@
+# Builds a signed test APK, and the screenshots, from every branch except main.
+#
+# Push a branch (e.g. "binary-clock") and this runs all tests, including the screenshot tests,
+# then builds a release APK signed with the same key as the real releases, so it installs over the
+# app and keeps its settings. It is numbered above the current release ("1.11.0-test.<run>").
+# The APK and the screenshots are kept as the run's artifacts for 14 days. Nothing is published.
+name: Test build
+
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: test-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Number the test build
+        id: version
+        run: |
+          code=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts | head -1)
+          name=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts | head -1)
+          # Above the release on this branch, and rising with every run.
+          echo "code=$((code * 1000 + GITHUB_RUN_NUMBER % 1000))" >> "$GITHUB_OUTPUT"
+          echo "name=$name-test.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Run all tests (with screenshots)
+        run: ./gradlew testDebugUnitTest --no-daemon --continue
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: app/build/screens/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Keep the test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: app/build/reports/tests/
+          retention-days: 14
+
+      - name: Build and sign the APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          export KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
+          ./gradlew assembleRelease --no-daemon \
+            -PtestVersionCode=${{ steps.version.outputs.code }} -PtestVersionName=${{ steps.version.outputs.name }}
+          rm -f "$KEYSTORE_FILE"
+          apk=app/build/outputs/apk/release/app-release.apk
+          [ -f "$apk" ] || { echo "::error::No signed APK was built - check the signing secrets."; exit 1; }
+          mkdir -p out && cp "$apk" "out/DigitalClock-${{ steps.version.outputs.name }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: out/*.apk
+          retention-days: 14

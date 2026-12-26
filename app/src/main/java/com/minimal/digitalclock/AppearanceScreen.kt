@@ -50,13 +50,23 @@ fun AppearanceScreen(settings: ClockSettings, onBack: () -> Unit, onCustomColor:
                 }
             }
         }
-        item {
+        if (!settings.clockStyle.isBinary) item {
             SwitchRow("Blink colon", settings.blinkColon,
                 "The colon between hours and minutes blinks every half second (landscape only)") { settings.blinkColon = it }
         }
         if (settings.clockStyle.isSegment) item {
             SwitchRow("Show unlit segments", settings.showUnlitSegments,
                 "Faint outline of the unused segments, like a real LED display") { settings.showUnlitSegments = it }
+        }
+        if (settings.clockStyle.isBinary) {
+            item {
+                SwitchRow("Show unlit dots", settings.showUnlitSegments,
+                    "Faint dots where a bit is 0, so every column's places are visible") { settings.showUnlitSegments = it }
+            }
+            item {
+                SwitchRow("Show digits under columns", settings.showBinaryDigits,
+                    "The ordinary digit under each column, to help reading the dots") { settings.showBinaryDigits = it }
+            }
         }
         item { Section("Effect") }
         items(VisualEffect.entries.size) { i ->

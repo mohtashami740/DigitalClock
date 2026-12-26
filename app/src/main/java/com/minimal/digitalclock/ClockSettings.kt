@@ -15,9 +15,11 @@ enum class ClockStyle(val label: String, val description: String, val segmentLoo
     MODERN("Modern", "Thin, elegant font", null),
     SEGMENT("7-segment thin", "Classic digital clock digits", SegmentLook.THIN),
     SEGMENT_THICK("7-segment thick", "Bold segments, easy to read from a distance", SegmentLook.THICK),
-    SEGMENT_LED("7-segment LED", "Glowing segments, like a real LED display", SegmentLook.LED);
+    SEGMENT_LED("7-segment LED", "Glowing segments, like a real LED display", SegmentLook.LED),
+    BINARY("Binary", "Each digit is a column of dots worth 8, 4, 2 and 1", null);
 
     val isSegment get() = segmentLook != null
+    val isBinary get() = this == BINARY
 }
 
 /** All user settings, persisted in SharedPreferences and observable by Compose. */
@@ -33,6 +35,8 @@ class ClockSettings(context: Context) {
     var clockStyleOrdinal by pref("clockStyle", ClockStyle.MODERN.ordinal)
     /** 7-segment style only: draw unlit segments faintly, like a real LED/LCD display. */
     var showUnlitSegments by pref("unlitSegments", true)
+    /** Binary clock: the decimal digit under each column of dots. */
+    var showBinaryDigits by pref("binaryDigits", true)
 
     var visualEffectOrdinal by pref("visualEffect", VisualEffect.NONE.ordinal)
     var visualEffect: VisualEffect

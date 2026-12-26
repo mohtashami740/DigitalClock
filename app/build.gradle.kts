@@ -17,6 +17,9 @@ android {
         // Bump both for every release: versionCode must always increase.
         versionCode = 22
         versionName = "1.11.0"
+        // Test builds (.github/workflows/test-build.yml) get their own numbers, above the release's.
+        (findProperty("testVersionCode") as String?)?.let { versionCode = it.toInt() }
+        (findProperty("testVersionName") as String?)?.let { versionName = it }
 
         buildConfigField("long", "BUILD_TIME", "${System.currentTimeMillis()}L")
         buildConfigField("String", "GITHUB_URL", "\"https://github.com/mohtashami740/DigitalClock\"")

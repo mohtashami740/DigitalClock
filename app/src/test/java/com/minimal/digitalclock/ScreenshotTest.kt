@@ -424,6 +424,39 @@ class ScreenshotTest {
         rule.setContent { ClockScreen(s, {}) }; shot("led_portrait")
     }
 
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun binaryLandscape() {
+        val s = settings { clockStyle = ClockStyle.BINARY; foreground = 0xFFFFFFFF.toInt(); background = 0xFF2F55FF.toInt() }
+        rule.setContent { ClockScreen(s, {}) }; shot("binary_landscape")
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    fun binaryPortrait12h() {
+        val s = settings { clockStyle = ClockStyle.BINARY; use24Hour = false; foreground = 0xFF46CDFF.toInt() }
+        rule.setContent { ClockScreen(s, {}) }; shot("binary_portrait_12h")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun binaryHaloNoLabels() {
+        val s = settings { clockStyle = ClockStyle.BINARY; showBinaryDigits = false; showSeconds = false; visualEffect = VisualEffect.HALO; foreground = 0xFFFF8A65.toInt() }
+        rule.setContent { ClockScreen(s, {}) }; shot("binary_halo")
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun binaryRain() {
+        val s = settings { clockStyle = ClockStyle.BINARY; visualEffect = VisualEffect.RAIN; foreground = 0xFF81C784.toInt() }
+        rule.setContent { ClockScreen(s, {}) }
+        repeat(5) { rule.mainClock.advanceTimeBy(1_000) }
+        shot("binary_rain")
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    fun appearanceBinary() {
+        val s = settings { clockStyle = ClockStyle.BINARY; foreground = 0xFF46CDFF.toInt() }
+        appearance(s)
+        shot("appearance_binary")
+    }
+
     /** The same screens with the glow fallback of Android 7 and 8 (software blur), to compare by eye. */
     @Test @Config(qualifiers = "w891dp-h411dp-xxhdpi")
     fun softwareBlurLed() {

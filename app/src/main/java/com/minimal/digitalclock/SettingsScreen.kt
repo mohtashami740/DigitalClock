@@ -308,7 +308,20 @@ internal fun Preview(settings: ClockSettings) {
         val style = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 56.sp, fontWeight = FontWeight.Thin)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             EffectLayers(settings.visualEffect, settings.effectAmount) { glow, a ->
-                if (settings.clockStyle.isSegment) SegmentText(
+                if (settings.clockStyle.isBinary) {
+                    val pitch = px * 0.27f
+                    val labels = if (settings.showBinaryDigits) style.copy(
+                        fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { binaryLabelPx(pitch).toSp() },
+                        fontWeight = FontWeight.Light,
+                    ).forLayer(glow, a, binaryLabelPx(pitch)) else null
+                    BinaryDigits(
+                        now.format(java.time.format.DateTimeFormatter.ofPattern(if (settings.use24Hour) "HHmm" else "hhmm")),
+                        pitch, fg.copy(alpha = fg.alpha * a),
+                        unlitAlpha = if (settings.showUnlitSegments) 0.18f else 0f,
+                        blurPx = glow?.let { it.relRadius * pitch * 1.6f } ?: 0f,
+                        labelStyle = labels,
+                    )
+                } else if (settings.clockStyle.isSegment) SegmentText(
                     text, px, fg.copy(alpha = fg.alpha * a),
                     unlitAlpha = if (glow == null && settings.showUnlitSegments) 0.08f else 0f,
                     blurPx = glow?.let { it.relRadius * px } ?: 0f,
