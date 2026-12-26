@@ -15,8 +15,8 @@ android {
         minSdk = 24 // Android 7
         targetSdk = 35
         // Bump both for every release: versionCode must always increase.
-        versionCode = 22
-        versionName = "1.11.0"
+        versionCode = 24
+        versionName = "1.12.0"
         // Test builds (.github/workflows/test-build.yml) get their own numbers, above the release's.
         (findProperty("testVersionCode") as String?)?.let { versionCode = it.toInt() }
         (findProperty("testVersionName") as String?)?.let { versionName = it }

@@ -28,6 +28,12 @@ On the release page, tap the `.apk` file under **Assets**, open it on your phone
 ### Digit styles
 <img src="screenshots/digit_styles.png" width="100%" alt="Digit styles: modern, 7-segment thin, 7-segment thick, 7-segment LED">
 
+**Binary**: every digit of the time is a column of dots worth 8, 4, 2 and 1 from top to bottom; the
+lit dots add up to the digit. Below, 17:08:53 reads 1 = 1, 7 = 4+2+1, 0 = none, 8 = 8, 5 = 4+1 and
+3 = 2+1. The ordinary digits under the columns, and the faint unlit dots, can be turned off.
+
+<img src="screenshots/binary.png" width="74%" alt="Binary clock: columns of dots for 17:08:53 on a blue background">
+
 ### Visual effects
 <img src="screenshots/effects.png" width="100%" alt="Visual effects: none, halo, diffusion, foggy glass, dirty glass, cracked glass, tinted glass, reflective glass">
 
@@ -72,7 +78,7 @@ keep forming.
 
 ## Features
 - Full-screen (immersive) display; the digits scale to fill the screen.
-- Four digit styles: modern thin font, or italic 7-segment in thin, thick or glowing LED style (with optional faint unlit segments).
+- Five digit styles: modern thin font, italic 7-segment in thin, thick or glowing LED style (with optional faint unlit segments), or a binary clock (columns of dots worth 8, 4, 2, 1).
 - Visual effects: halo, diffusion, foggy glass, dirty glass, cracked glass, tinted glass, reflective glass and animated rainy glass, with an adjustable amount and a live preview in Settings.
 - Portrait shows hours over minutes; landscape shows `HH:mm` on one line.
 - 12/24-hour format, optional seconds, date and time zone name.
@@ -103,6 +109,10 @@ New versions are published automatically: raise `versionCode` and `versionName` 
 `app/build.gradle.kts`, add `release-notes/<versionName>.md`, and merge into `main`. The **Release**
 workflow then runs the tests, builds and signs the APK, and publishes the GitHub release.
 It needs the signing key as repository secrets; see `.github/workflows/release.yml`.
+
+**Test builds**: every other branch gets its tests, screenshots and a test APK signed with the same
+key (the **Test build** workflow). The APK is kept with the run and as the only file of the
+`test-builds` branch; it installs over the current release.
 
 ### Signing a release
 The signing key is not in this repository. To sign release builds, create `keystore/keystore.properties`:
